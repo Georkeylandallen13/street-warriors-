@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101a25">
+<title>Dusk Run — 1v1 Basketball</title>
+<style>
+:root{--glass:rgba(9,18,28,.78);--line:rgba(255,255,255,.2);--gold:#ffca70;--green:#55e58a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a25;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:9px 14px;min-width:min(92vw,390px);justify-content:space-between;backdrop-filter:blur(9px)}
+.team{text-align:center;min-width:70px}.team small{display:block;font-size:10px;letter-spacing:1.5px;color:#c3d0db}.score{font-size:25px;font-weight:850;line-height:1.1}.clock{text-align:center;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:0 13px}.clock small{display:block;color:#c3d0db;font-size:9px;letter-spacing:1px}.clock strong{font-size:21px;font-variant-numeric:tabular-nums}
+#status{position:absolute;top:83px;left:50%;transform:translateX(-50%);font-size:12px;color:#e5edf3;background:rgba(7,13,20,.45);padding:5px 10px;border-radius:20px;white-space:nowrap}
+#meterWrap{position:absolute;right:20px;bottom:calc(125px + env(safe-area-inset-bottom));width:min(42vw,190px);height:18px;border:1px solid rgba(255,255,255,.8);border-radius:20px;background:rgba(0,0,0,.55);overflow:hidden;display:none}
+#meter{height:100%;width:100%;background:linear-gradient(90deg,#f35c54,#f5ce58,#54e58b,#f5ce58,#f35c54);opacity:.9}
+#needle{position:absolute;top:-3px;bottom:-3px;width:3px;background:white;box-shadow:0 0 5px #000;left:50%}
+#meterLabel{position:absolute;right:20px;bottom:calc(148px + env(safe-area-inset-bottom));font-size:10px;color:#fff;text-shadow:0 1px 3px #000;display:none}
+#stickZone{position:absolute;left:18px;bottom:calc(24px + env(safe-area-inset-bottom));width:132px;height:132px;pointer-events:auto}
+#stickBase{position:absolute;inset:0;border-radius:50%;background:rgba(8,16,26,.38);border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 0 24px #0005}
+#stickKnob{position:absolute;width:54px;height:54px;border-radius:50%;left:39px;top:39px;background:rgba(230,240,250,.3);border:1px solid #ffffff99;box-shadow:0 3px 12px #0007}
+#shoot{position:absolute;right:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:106px;height:106px;border-radius:50%;pointer-events:auto;border:2px solid #ffe0a2;background:radial-gradient(circle at 35% 28%,#ffdf9d,#d67a25 75%);color:#241405;font-weight:900;letter-spacing:1px;font-size:15px;box-shadow:0 5px 22px #0008;touch-action:none}
+#shoot:active{transform:scale(.96);filter:brightness(1.12)}
+#start,#result{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(7,13,22,.35),rgba(5,10,18,.82));pointer-events:auto}
+.panel{width:min(88vw,420px);padding:26px 24px;border:1px solid #ffffff30;border-radius:22px;background:rgba(9,18,29,.9);text-align:center;box-shadow:0 20px 60px #0008;backdrop-filter:blur(12px)}
+.panel h1{font-size:30px;letter-spacing:2px;margin:0 0 5px}.panel p{color:#c4d0dc;line-height:1.5;font-size:14px}.panel button{margin-top:12px;border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(90deg,#ffd58b,#ed9a3d);font-size:15px;font-weight:900;color:#241606;min-width:180px}
+#result{display:none}.hint{font-size:11px!important;color:#9eafbd!important}
+@media(min-width:800px){#stickZone{opacity:.65}#shoot{width:94px;height:94px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud">
+ <div class="top">
+  <div class="team"><small>YOU</small><div class="score" id="youScore">0</div></div>
+  <div class="clock"><small>SHOT CLOCK</small><strong id="clock">12</strong></div>
+  <div class="team"><small>CPU</small><div class="score" id="aiScore">0</div></div>
+ </div>
+ <div id="status">Tap to check in</div>
+ <div id="meterLabel">RELEASE IN THE GREEN</div>
+ <div id="meterWrap"><div id="meter"></div><div id="needle"></div></div>
+ <div id="stickZone"><div id="stickBase"></div><div id="stickKnob"></div></div>
+ <button id="shoot">SHOOT</button>
+ <div id="start"><div class="panel"><h1>DUSK RUN</h1><p>3D third-person street basketball. First to 11, win by 2.<br>Move with the left stick. Drag the open right side to orbit the camera. Hold SHOOT, then release to shoot. Dribble while moving and get close to a loose grounded ball to recover it.</p><p class="hint">Desktop: WASD / arrows to move · drag to look · hold Space or mouse button to shoot</p><button id="startBtn">TAP TO PLAY</button></div></div>
+ <div id="result"><div class="panel"><h1 id="resultTitle">BUCKET</h1><p id="resultText"></p><button id="again">PLAY AGAIN</button></div></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9a7180);scene.fog=new THREE.Fog(0x9a7180,24,68);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.prepend(renderer.domElement);
+const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const courtMat=mat(0x344957),lineMat=mat(0xe8e2d3),orange=mat(0xd66d25,.62),black=mat(0x171e25,.6),white=mat(0xf1eee4),skin=mat(0x9a6547),jersey=mat(0x2465a8),cpuJersey=mat(0xa83b36),metal=mat(0x77828a,.35,.8);
+scene.add(new THREE.HemisphereLight(0xc7d9ff,0x4a3440,1.25));
+const sun=new THREE.DirectionalLight(0xffc18b,2.15);sun.position.set(-10,16,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
+const fill=new THREE.PointLight(0xffd69b,48,32,2);fill.position.set(0,9,-8);scene.add(fill);
+function box(w,h,d,m,x,y,z,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o}
+function cyl(rt,rb,h,m,x,y,z,seg=16){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o}
+function line(points,m,r=.035){const c=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(c,48,r,6,false),m);o.receiveShadow=true;scene.add(o);return o}
+// Court and painted lines
+box(17,.25,27,courtMat,0,-.15,0);
+for(let x=-8.5;x<=8.5;x+=1) if(x%2===0) box(.012,.006,27,mat(0x52616b),x,-.018,0,false);
+function courtLine(points,closed=false){const pts=points.map(p=>new THREE.Vector3(p[0],.012,p[1]));const curve=new THREE.CatmullRomCurve3(pts,closed,'catmullrom',.1);const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(32,points.length*5),.035,6,closed),lineMat);scene.add(mesh)}
+courtLine([[-8,-13],[8,-13],[8,13],[-8,13]],true);courtLine([[-8,0],[8,0]]);
+courtLine([[-2.45,-13],[-2.45,-7],[2.45,-7],[2.45,-13]]);
+courtLine([[ -2.45,-7],[0,-7]],false);
+const arcPts=[];for(let i=0;i<=48;i++){let a=Math.PI*i/48;arcPts.push([6.1*Math.cos(a),-7+6.1*Math.sin(a)])}courtLine(arcPts);
+const centerPts=[];for(let i=0;i<=48;i++){let a=i/48*Math.PI*2;centerPts.push([1.8*Math.cos(a),1.8*Math.sin(a)])}courtLine(centerPts,true);
+// Backboard, support, rim and animated net
+const hoopZ=-10.1, rimY=3.05;
+box(3.2,.16,.22,metal,0,4.1,hoopZ-.22);box(1.82,1.08,.12,mat(0xb7c8d0,.4,.25),0,4.25,hoopZ);
+box(.72,.48,.035,white,0,4.02,hoopZ+.085,false);box(.55,.32,.04,mat(0x9a3e31),0,4.02,hoopZ+.11,false);
+cyl(.09,.12,4.2,metal,0,2.05,hoopZ-.55,12);box(.18,3.2,.18,metal,0,1.5,hoopZ-.55);box(1.1,.18,.2,metal,0,.35,hoopZ-.55);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(.46,.045,10,40),mat(0xe15b38,.35,.6));rim.rotation.x=Math.PI/2;rim.position.set(0,rimY,hoopZ+.35);rim.castShadow=true;scene.add(rim);
+const netLines=[];for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const pts=[new THREE.Vector3(.42*Math.cos(a),rimY-.04,hoopZ+.35+.42*Math.sin(a)),new THREE.Vector3(.32*Math.cos(a+.12),2.75,hoopZ+.35+.32*Math.sin(a+.12)),new THREE.Vector3(.2*Math.cos(a+.22),2.45,hoopZ+.35+.2*Math.sin(a+.22))];const g=new THREE.BufferGeometry().setFromPoints(pts);const n=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xe8e5dc,transparent:true,opacity:.75}));scene.add(n);netLines.push(n)}
+// Fence and lamps
+for(let x=-10;x<=10;x+=2){cyl(.045,.045,3.3,metal,x,1.65,-13.55,8);cyl(.045,.045,3.3,metal,x,1.65,13.55,8)}
+for(let z=-13;z<=13;z+=2){box(.04,3.2,.04,metal,-10,1.6,z);box(.04,3.2,.04,metal,10,1.6,z)}
+for(let y=.35;y<3.1;y+=.42){box(20,.018,.018,metal,0,y,-13.55,false);box(20,.018,.018,metal,0,y,13.55,false)}
+for(const x of [-8.5,8.5]){cyl(.08,.11,8,black,x,4, -8,10);box(1.2,.12,.4,white,x,8,-8);const l=new THREE.PointLight(0xffd99e,65,20,2);l.position.set(x,7.8,-8);scene.add(l)}
+// Distant skyline silhouettes
+for(let i=0;i<18;i++){const x=-24+i*2.8,h=3+(i*7%8);box(2,h,2,mat(i%2?0x343b50:0x454052),x,h/2,-20,false)}
+// Player rigs
+function makePlayer(isAI){const root=new THREE.Group();scene.add(root);const shirt=isAI?cpuJersey:jersey;
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.68,4,8),shirt);torso.position.y=1.45;torso.castShadow=true;root.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=2.18;head.castShadow=true;root.add(head);
+ const shorts=new THREE.Mesh(new THREE.BoxGeometry(.62,.38,.34),black);shorts.position.set(0,.87,0);root.add(shorts);
+ const arms=[],legs=[];for(const s of [-1,1]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.56,3,7),skin);arm.position.set(s*.48,1.45,-.02);arm.rotation.z=s*.18;root.add(arm);arms.push(arm);
+ const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,3,7),black);leg.position.set(s*.2,.43,0);root.add(leg);legs.push(leg)}
+ const shoes=[];for(const s of [-1,1]){const sh=new THREE.Mesh(new THREE.BoxGeometry(.25,.13,.42),white);sh.position.set(s*.2,.12,-.08);root.add(sh);shoes.push(sh)}
+ return {root,torso,head,arms,legs,shoes};}
+const player=makePlayer(false),ai=makePlayer(true);
+player.root.position.set(0,0,4.2);ai.root.position.set(1.8,0,-1.4);
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.24,20,16),orange);ball.castShadow=true;scene.add(ball);
+const ballLines=new THREE.Group();ball.add(ballLines);for(let i=0;i<3;i++){const curve=new THREE.Mesh(new THREE.TorusGeometry(.241,.009,4,32),black);curve.rotation.set(i*.9,i*.7,i*.5);ballLines.add(curve)}
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.34,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+const vBall=new THREE.Vector3(),camTarget=new THREE.Vector3(),camDesired=new THREE.Vector3(),tmp=new THREE.Vector3();
+const keys={};let running=false,ended=false,scoreYou=0,scoreAI=0,shotClock=12,clockTick=0,hasBall=true,ballOwner='you',charging=false,charge=0,shotFlight=false,shotTime=0,shotStart=new THREE.Vector3(),shotVel=new THREE.Vector3(),shotTarget=new THREE.Vector3(),lastShooter='you',aiDecision=0,aiShootCooldown=0,playerStamina=1,moveX=0,moveZ=0,stickActive=false,stickId=null,stickCenter={x:0,y:0},lastTime=0,cameraYaw=0,lookActive=false,lookPointer=null,lookX=0,playerJump=0;
+const clockEl=$('clock'),youEl=$('youScore'),aiEl=$('aiScore'),meterWrap=$('meterWrap'),needle=$('needle'),status=$('status');
+function setStatus(s){status.textContent=s}
+function resetPossession(owner){hasBall=true;ballOwner=owner;shotFlight=false;vBall.set(0,0,0);shotClock=12;clockTick=0;if(owner==='you'){ball.position.set(player.root.position.x,.24,player.root.position.z-.55)}else{ball.position.set(ai.root.position.x,.24,ai.root.position.z+.55)}}
+function resetGame(){scoreYou=scoreAI=0;youEl.textContent=aiEl.textContent='0';ended=false;shotClock=12;player.root.position.set(0,0,4.2);ai.root.position.set(1.8,0,-1.4);player.root.rotation.y=0;ai.root.rotation.y=Math.PI;resetPossession('you');$('result').style.display='none';$('start').style.display='none';running=true;setStatus('Check up — you have the ball')}
+function finish(winner){ended=true;running=false;$('result').style.display='flex';$('resultTitle').textContent=winner==='you'?'YOU WIN':'CPU WINS';$('resultText').textContent=`Final score: ${scoreYou} – ${scoreAI}. First to 11, win by 2.`}
+function score(who,points){if(who==='you'){scoreYou+=points;youEl.textContent=scoreYou}else{scoreAI+=points;aiEl.textContent=scoreAI}if((scoreYou>=11||scoreAI>=11)&&Math.abs(scoreYou-scoreAI)>=2){finish(who);return}player.root.position.set(0,0,4.2);ai.root.position.set(1.8,0,-1.4);resetPossession(who==='you'?'you':'ai');setStatus(who==='you'?'Bucket! Ball is yours':'CPU scored — defend!')}
+function distToHoop(pos){return Math.hypot(pos.x,hoopZ-pos.z)}
+function sweetSpot(){const d=distToHoop(player.root.position);return THREE.MathUtils.clamp(.76+(d-3.2)*.045,.72,.91)}
+function updateMeter(){const sweet=sweetSpot();const center=sweet*100;const width=11;needle.style.left=`${center}%`;meterWrap.style.background=`linear-gradient(90deg,rgba(240,70,60,.75) 0%,rgba(240,70,60,.75) ${center-width/2}%,rgba(80,220,125,.9) ${center-width/2}%,rgba(80,220,125,.9) ${center+width/2}%,rgba(240,70,60,.75) ${center+width/2}%,rgba(240,70,60,.75) 100%)`}
+function startCharge(){if(!running||ended||!hasBall||ballOwner!=='you'||charging)return;charging=true;charge=0;meterWrap.style.display='block';$('meterLabel').style.display='block';updateMeter()}
+function releaseShot(){if(!charging)return;charging=false;meterWrap.style.display='none';$('meterLabel').style.display='none';if(!hasBall||ballOwner!=='you')return;
+ const d=distToHoop(player.root.position),ideal=sweetSpot(),error=Math.abs(charge-ideal),timing=Math.max(0,1-error/.34);const defenderDist=ai.root.position.distanceTo(player.root.position);const contest=THREE.MathUtils.clamp((2.2-defenderDist)*.17,0,.32);const probability=.02+.73*Math.pow(timing,2.4)-contest;
+ const made=Math.random()<THREE.MathUtils.clamp(probability,.01,.78);
+ hasBall=false;ballOwner='none';lastShooter='you';shotFlight=true;shotTime=0;shotStart.copy(ball.position);shotTarget.set((Math.random()-.5)*.35,rimY+.1,hoopZ+.35);
+ const duration=THREE.MathUtils.clamp(.72+d*.035,.78,1.25);shotVel.set((shotTarget.x-shotStart.x)/duration,((shotTarget.y-shotStart.y)+.5*9.8*duration*duration)/duration,(shotTarget.z-shotStart.z)/duration);ball.userData={made,duration,points:d>6.1?3:2};setStatus(error<.055?'PERFECT RELEASE':error<.13?'Good release':'Shot timing off');}
+function tryPickup(){if(!hasBall&&!shotFlight&&ball.position.y<=.29&&player.root.position.distanceTo(ball.position)<1.18){resetPossession('you');setStatus('Ball secured')}}
+function stealOrPickup(){if(hasBall&&ballOwner==='ai'&&player.root.position.distanceTo(ai.root.position)<.72&&Math.random()<.018){resetPossession('you');setStatus('Clean steal!')}}
+function moveRoot(root,x,z,speed,dt,relative=false){if(relative){const wx=x*Math.cos(cameraYaw)+z*Math.sin(cameraYaw);const wz=z*Math.cos(cameraYaw)-x*Math.sin(cameraYaw);x=wx;z=wz}const len=Math.hypot(x,z);if(len>.001){x/=Math.max(1,len);z/=Math.max(1,len);root.position.x+=x*speed*dt;root.position.z+=z*speed*dt;root.rotation.y=Math.atan2(-x,-z)}root.position.x=THREE.MathUtils.clamp(root.position.x,-7.7,7.7);root.position.z=THREE.MathUtils.clamp(root.position.z,-12.2,12.2)}
+function updateAI(dt){if(!running)return;aiDecision-=dt;aiShootCooldown-=dt;
+ if(ballOwner==='you'||(shotFlight&&lastShooter==='you')){const toHoopX=0-player.root.position.x,toHoopZ=hoopZ-player.root.position.z;const plen=Math.hypot(toHoopX,toHoopZ)||1;const cutX=player.root.position.x+toHoopX/plen*1.15,cutZ=player.root.position.z+toHoopZ/plen*1.15;let dx=cutX-ai.root.position.x,dz=cutZ-ai.root.position.z;const len=Math.hypot(dx,dz)||1;moveRoot(ai.root,dx/len,dz/len,2.35,dt);if(ballOwner==='you'&&player.root.position.distanceTo(ai.root.position)<1.05)setStatus('Defender is on you — create space')}
+ else if(ballOwner==='ai'){const d=distToHoop(ai.root.position);if(d>2.3){let dx=-ai.root.position.x,dz=hoopZ-ai.root.position.z;let len=Math.hypot(dx,dz)||1;moveRoot(ai.root,dx/len,dz/len,2.15,dt)}else if(aiShootCooldown<=0){aiShootCooldown=2.4;aiShoot()}}
+ else if(shotFlight){let dx=ball.position.x-ai.root.position.x,dz=ball.position.z-ai.root.position.z;const len=Math.hypot(dx,dz)||1;moveRoot(ai.root,dx/len,dz/len,2.7,dt)}
+ else{let dx=ball.position.x-ai.root.position.x,dz=ball.position.z-ai.root.position.z;let len=Math.hypot(dx,dz)||1;moveRoot(ai.root,dx/len,dz/len,2.8,dt);if(ball.position.y<.3&&len<1.1)resetPossession('ai')}
+}
+function aiShoot(){if(!hasBall||ballOwner!=='ai')return;hasBall=false;ballOwner='none';shotFlight=true;lastShooter='ai';shotTime=0;shotStart.copy(ball.position);shotTarget.set((Math.random()-.5)*.35,rimY+.1,hoopZ+.35);const d=distToHoop(ai.root.position),duration=THREE.MathUtils.clamp(.8+d*.035,.8,1.25);shotVel.set((shotTarget.x-shotStart.x)/duration,((shotTarget.y-shotStart.y)+.5*9.8*duration*duration)/duration,(shotTarget.z-shotStart.z)/duration);ball.userData={made:Math.random()<.42, duration,points:d>6.1?3:2};setStatus('CPU goes up for the shot')}
+function updateBall(dt){if(hasBall){const owner=ballOwner==='you'?player.root:ai.root;const t=performance.now()*.001;const moving=ballOwner==='you'?(Math.abs(moveX)+Math.abs(moveZ)>.08):(Math.abs(ai.root.position.x)>.12);const phase=t*(moving?12:5);const side=ballOwner==='you'?.43:-.43;const front=ballOwner==='you'?-.48:.48;ball.position.set(owner.position.x+Math.cos(owner.rotation.y)*side+Math.sin(owner.rotation.y)*front,.24+Math.abs(Math.sin(phase))*(moving?.48:.07),owner.position.z-Math.sin(owner.rotation.y)*side+Math.cos(owner.rotation.y)*front);ball.rotation.x+=dt*(moving?11:4);ball.rotation.z+=dt*(moving?8:3);return}
+ if(shotFlight){shotTime+=dt;const t=shotTime;ball.position.copy(shotStart).addScaledVector(shotVel,t);ball.position.y-=.5*9.8*t*t;ball.rotation.x+=dt*9;ball.rotation.z+=dt*6;
+ const data=ball.userData;if(t>=data.duration){shotFlight=false;if(data.made){score(lastShooter,data.points);return}else{ball.position.y=Math.max(.27,ball.position.y);vBall.set((Math.random()-.5)*2,2.2,(Math.random()-.5)*2.2);setStatus('Rebound is live!')}}return}
+ vBall.y-=9.8*dt;ball.position.addScaledVector(vBall,dt);if(ball.position.y<.24){ball.position.y=.24;if(Math.abs(vBall.y)>.8)vBall.y=-vBall.y*.62;else vBall.y=0;vBall.x*=.985;vBall.z*=.985}
+ vBall.x*=Math.pow(.985,dt*60);vBall.z*=Math.pow(.985,dt*60);ball.rotation.x+=dt*5;ball.rotation.z+=dt*4;
+ if(Math.abs(ball.position.x)>8){ball.position.x=Math.sign(ball.position.x)*8;vBall.x*=-.55}if(Math.abs(ball.position.z)>13){ball.position.z=Math.sign(ball.position.z)*13;vBall.z*=-.55}
+ tryPickup();if(!hasBall&&!shotFlight&&ball.position.y<.3&&ai.root.position.distanceTo(ball.position)<.95)resetPossession('ai');
+}
+function updateClock(dt){if(!running||ended)return;if(!hasBall||ballOwner==='none')return;clockTick+=dt;if(clockTick>=1){clockTick-=1;shotClock--;clockEl.textContent=shotClock;if(shotClock<=0){if(ballOwner==='you'){setStatus('Shot clock violation — CPU ball');resetPossession('ai')}else{setStatus('CPU shot clock violation — your ball');resetPossession('you')}}}}
+function animatePlayer(p,t,moving){const swing=moving?Math.sin(t*11)*.48:Math.sin(t*2)*.025;p.legs[0].rotation.x=swing;p.legs[1].rotation.x=-swing;p.arms[0].rotation.x=-swing*.55;p.arms[1].rotation.x=swing*.55;p.torso.position.y=1.45+(moving?Math.abs(Math.sin(t*11))*.035:0)}
+// Controls
+function setStick(x,y){moveX=x;moveZ=y;const mag=Math.hypot(x,y);if(mag>1){moveX/=mag;moveZ/=mag}$('stickKnob').style.transform=`translate(${moveX*36}px,${moveZ*36}px)`}
+const stick=$('stickZone');stick.addEventListener('pointerdown',e=>{stickActive=true;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);const r=stick.getBoundingClientRect();stickCenter.x=r.left+r.width/2;stickCenter.y=r.top+r.height/2;updateStick(e)});
+function updateStick(e){let dx=(e.clientX-stickCenter.x)/48,dy=(e.clientY-stickCenter.y)/48;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}setStick(dx,dy)}
+stick.addEventListener('pointermove',e=>{if(stickActive&&e.pointerId===stickId)updateStick(e)});function endStick(e){if(e.pointerId===stickId){stickActive=false;stickId=null;setStick(0,0)}}stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
+// Drag on the open right side of the court view to orbit the third-person camera.
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.43&&e.clientY<innerHeight-150){lookActive=true;lookPointer=e.pointerId;lookX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(lookActive&&e.pointerId===lookPointer){cameraYaw-=((e.clientX-lookX)/innerWidth)*3.1;lookX=e.clientX}});
+function endLook(e){if(e.pointerId===lookPointer){lookActive=false;lookPointer=null}}
+renderer.domElement.addEventListener('pointerup',endLook);renderer.domElement.addEventListener('pointercancel',endLook);
+const shoot=$('shoot');shoot.addEventListener('pointerdown',e=>{e.preventDefault();shoot.setPointerCapture(e.pointerId);startCharge()});shoot.addEventListener('pointerup',e=>{e.preventDefault();releaseShot()});shoot.addEventListener('pointercancel',releaseShot);
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();startCharge()}});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')releaseShot()});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0&&innerWidth>700)startCharge()});addEventListener('pointerup',e=>{if(e.button===0&&innerWidth>700)releaseShot()});
+$('startBtn').onclick=resetGame;$('again').onclick=resetGame;
+// Camera and frame loop: reuse vectors; no object creation inside the loop.
+camera.position.set(0,7,13);camera.lookAt(0,1,-3);
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.033,Math.max(0,(now-lastTime)/1000||.016));lastTime=now;const t=now*.001;
+ if(running&&!ended){let x=moveX,z=moveZ;if(keys.KeyA||keys.ArrowLeft)x-=1;if(keys.KeyD||keys.ArrowRight)x+=1;if(keys.KeyW||keys.ArrowUp)z-=1;if(keys.KeyS||keys.ArrowDown)z+=1;const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}
+ moveRoot(player.root,x,z,4.15,dt,true);if(charging){charge=Math.min(1,charge+dt*.72);updateMeter();$('meter').style.opacity=String(.65+.35*Math.sin(t*12))}
+ updateAI(dt);updateBall(dt);updateClock(dt);stealOrPickup();clockEl.textContent=String(Math.max(0,shotClock));
+ }
+ animatePlayer(player,t,Math.abs(moveX)+Math.abs(moveZ)>.08||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD);animatePlayer(ai,t,Math.abs(ai.root.position.x)>.1);
+ shadow.position.set(ball.position.x,.012,ball.position.z);shadow.scale.setScalar(THREE.MathUtils.clamp(1-ball.position.y*.12,.45,1));
+ // Hoop and ball remain in view while camera follows from behind the controlled player.
+ camDesired.set(player.root.position.x*.55+Math.sin(cameraYaw)*11.8,7.2,player.root.position.z+Math.cos(cameraYaw)*11.8);camera.position.lerp(camDesired,1-Math.exp(-dt*3.4));
+ camTarget.set(player.root.position.x*.25-Math.sin(cameraYaw)*4.8,1.5,player.root.position.z-Math.cos(cameraYaw)*4.8);tmp.copy(ball.position).lerp(camTarget,.58);camera.lookAt(tmp);
+ // net reacts to nearby shots / ball movement
+ const netSway=Math.sin(t*5)*.025+(shotFlight?Math.sin(shotTime*16)*.045:0);for(let i=0;i<netLines.length;i++){netLines[i].rotation.x=netSway;netLines[i].rotation.z=netSway*.7}
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+</script>
+</body></html>
