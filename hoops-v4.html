@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="screen-orientation" content="landscape">
+<meta name="x5-orientation" content="landscape">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ONE ON ONE</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#07090c;color:#f2f5f8;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:none;user-select:none}
+  #app{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .hud{position:fixed;left:0;right:0;pointer-events:none;z-index:10}
+  #top{top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;display:flex;justify-content:space-between;align-items:flex-start}
+  .team{background:rgba(8,12,16,.62);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:7px 12px;backdrop-filter:blur(8px);min-width:96px}
+  .team .nm{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.55}
+  .team .sc{font-size:26px;font-weight:800;line-height:1;margin-top:2px;font-variant-numeric:tabular-nums}
+  #you .sc{color:#ffb36b}
+  #them .sc{color:#7fb3ff}
+  #them{text-align:right}
+  #mid{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);text-align:center;z-index:11;pointer-events:none}
+  #clock{font-size:15px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;background:rgba(8,12,16,.62);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:5px 12px;backdrop-filter:blur(8px)}
+  #shotclock{font-size:10px;letter-spacing:.18em;opacity:.5;margin-top:5px;text-transform:uppercase}
+  #msg{position:fixed;top:38%;left:0;right:0;text-align:center;z-index:12;pointer-events:none;font-size:30px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .18s}
+  #msg.show{opacity:1}
+  #ctl{position:fixed;bottom:0;left:0;right:0;height:230px;z-index:14;pointer-events:none}
+  #stick{position:absolute;left:26px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:152px;height:152px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.13);pointer-events:auto}
+  #knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3)}
+  #btnS{position:absolute;right:24px;bottom:calc(env(safe-area-inset-bottom) + 74px);width:104px;height:104px;border-radius:50%;background:rgba(255,140,60,.18);border:1px solid rgba(255,160,90,.5);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:.14em;font-weight:800;color:#ffb98a}
+  #btnS.down{background:rgba(255,140,60,.45)}
+  #btnX{position:absolute;right:146px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:82px;height:82px;border-radius:50%;background:rgba(80,140,255,.14);border:1px solid rgba(120,170,255,.42);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:10px;letter-spacing:.12em;font-weight:800;color:#9dc2ff}
+  #btnX.down{background:rgba(80,140,255,.4)}
+  #btnK{position:absolute;right:34px;bottom:calc(env(safe-area-inset-bottom) + 196px);width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:9px;letter-spacing:.1em;font-weight:800;opacity:.85}
+  #btnK.down{background:rgba(255,255,255,.28)}
+  #meter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 250px);width:190px;height:12px;border-radius:8px;background:rgba(8,12,16,.75);border:1px solid rgba(255,255,255,.14);overflow:hidden;opacity:0;transition:opacity .12s;z-index:15}
+  #meter.on{opacity:1}
+  #mfill{height:100%;width:0%;background:linear-gradient(90deg,#4d8cff,#ffd166 62%,#ff5b4d);border-radius:8px}
+  #mzone{position:absolute;top:0;bottom:0;left:62%;width:16%;background:rgba(120,255,150,.22);border-left:1px solid rgba(120,255,150,.6);border-right:1px solid rgba(120,255,150,.6)}
+  #menu{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#141b24,#07090c 70%);padding:26px;text-align:center}
+  #menu h1{font-size:clamp(40px,13vw,74px);font-weight:900;letter-spacing:-.03em;line-height:.88;background:linear-gradient(180deg,#fff,#ff9f4d);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #menu p{margin-top:14px;font-size:13px;line-height:1.6;opacity:.55;max-width:330px}
+  #menu button{margin-top:30px;padding:16px 46px;border-radius:40px;border:1px solid rgba(255,160,90,.5);background:linear-gradient(180deg,rgba(255,150,70,.9),rgba(220,105,30,.9));color:#150d05;font-size:15px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+  #hint{margin-top:22px;font-size:10px;letter-spacing:.14em;opacity:.3;text-transform:uppercase;line-height:2}
+  #end{position:fixed;inset:0;z-index:41;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,7,10,.86);backdrop-filter:blur(6px);text-align:center;padding:24px}
+  #end.on{display:flex}
+  #end .big{font-size:clamp(34px,11vw,60px);font-weight:900;letter-spacing:-.02em}
+  #end .sub{margin-top:8px;font-size:14px;opacity:.6}
+  #end button{margin-top:28px;padding:15px 40px;border-radius:36px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+  #feed{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 300px);font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .1s;z-index:16;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+  #feed.on{opacity:1}
+  #stamwrap{position:fixed;left:26px;bottom:calc(env(safe-area-inset-bottom) + 186px);width:152px;height:6px;border-radius:4px;background:rgba(8,12,16,.7);border:1px solid rgba(255,255,255,.14);overflow:hidden;z-index:15}
+  #stamfill{height:100%;width:100%;background:linear-gradient(90deg,#55e58a,#ffd166);transition:width .1s}
+  #streak{position:fixed;right:24px;top:calc(env(safe-area-inset-top) + 74px);font-size:11px;font-weight:900;letter-spacing:.16em;padding:6px 12px;border-radius:20px;background:rgba(255,150,60,.18);border:1px solid rgba(255,160,90,.45);color:#ffb36b;opacity:0;transition:opacity .15s;z-index:15}
+  #streak.on{opacity:1}
+  #rot{position:fixed;inset:0;z-index:99;display:none;flex-direction:column;align-items:center;justify-content:center;background:#050709;text-align:center;padding:30px}
+  #rot.on{display:flex}
+  #rot .ph{width:64px;height:104px;border:2px solid rgba(255,255,255,.5);border-radius:12px;transform:rotate(90deg);margin-bottom:26px;position:relative}
+  #rot .ph:after{content:"";position:absolute;left:50%;bottom:6px;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:rgba(255,255,255,.5)}
+  #rot h2{font-size:19px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+  #rot p{margin-top:10px;font-size:12px;opacity:.5;letter-spacing:.1em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="rot"><div class="ph"></div><h2>turn it sideways</h2><p>this is a landscape game</p></div>
+
+<div class="hud" id="top">
+  <div class="team" id="you"><div class="nm">You</div><div class="sc" id="sYou">0</div></div>
+  <div class="team" id="them"><div class="nm">Rook</div><div class="sc" id="sThem">0</div></div>
+</div>
+<div id="mid"><div id="clock">11 - 2</div><div id="shotclock">shot clock 12</div></div>
+<div id="msg"></div>
+
+<div id="meter"><div id="mfill"></div><div id="mzone"></div></div>
+<div id="feed"></div>
+<div id="stamwrap"><div id="stamfill"></div></div>
+<div id="streak"></div>
+
+<div id="ctl">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btnK">CROSS</div>
+  <div id="btnX">STEAL</div>
+  <div id="btnS">SHOOT</div>
+</div>
+
+<div id="menu">
+  <h1>ONE<br>ON ONE</h1>
+  <p>half court. first to 11, win by 2. threes count 3, everything inside the arc counts 2. clear the ball past the arc after a miss.</p>
+  <button id="play">PLAY</button>
+  <div id="hint">left stick move &nbsp; hold shoot to load &nbsp; release in the green</div>
+</div>
+
+<div id="end">
+  <div class="big" id="endBig">YOU WIN</div>
+  <div class="sub" id="endSub">11 - 7</div>
+  <button id="again">RUN IT BACK</button>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- constants
+const COURT_W = 15;      // width, x
+const COURT_L = 14;      // depth, z (half court)
+const RIM_Y = 3.05;
+const RIM_R = 0.23;
+const HOOPS = new THREE.Vector3(0, RIM_Y, -COURT_L/2 + 1.6);
+const ARC_R = 6.75;
+const GRAV = -9.8;
+const BALL_R = 0.12;
+const WIN_SCORE = 11;
+
+// ---------- renderer
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070b);
+scene.fog = new THREE.Fog(0x05070b, 34, 78);
+
+const cam = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 200);
+
+// ---------- lights
+const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x1b2130, 0.95);
+scene.add(hemi);
+// arena fill so nothing ever goes muddy or black when the camera looks up
+scene.add(new THREE.AmbientLight(0x33405c, 0.55));
+// arena key light, high and slightly behind the hoop so the floor reads like a lit court
+const sun = new THREE.DirectionalLight(0xfff2df, 2.35);
+sun.position.set(-8, 18, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+const sc = sun.shadow.camera;
+sc.left=-17; sc.right=17; sc.top=17; sc.bottom=-17; sc.near=1; sc.far=52;
+sun.shadow.bias = -0.0007;
+sun.shadow.radius = 3;
+scene.add(sun);
+// two cool rims from the wings, gives the players an edge
+const rimA = new THREE.SpotLight(0x6fb4ff, 26, 30, 0.7, 0.6, 1.6);
+rimA.position.set(-11, 9, -2); rimA.target.position.set(0,1,-2); scene.add(rimA, rimA.target);
+const rimB = new THREE.SpotLight(0xff8a4a, 22, 30, 0.7, 0.6, 1.6);
+rimB.position.set(11, 9, -2); rimB.target.position.set(0,1,-2); scene.add(rimB, rimB.target);
+
+// ---------- court
+function courtTex(){
+  const S=1024, c=document.createElement('canvas'); c.width=S; c.height=S*COURT_L/COURT_W;
+  const W=c.width, H=c.height, g=c.getContext('2d');
+  g.fillStyle='#8a5a2e'; g.fillRect(0,0,W,H);
+  const px = W/COURT_W;
+  // plank seams
+  const plank = px*0.55;
+  g.strokeStyle='rgba(40,22,10,.30)'; g.lineWidth=1;
+  for(let y=0;y<H;y+=plank){ g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); }
+  for(let i=0;i<200;i++){
+    g.strokeStyle='rgba(40,22,10,'+(0.06+Math.random()*0.16)+')';
+    g.beginPath(); const yy=Math.floor(Math.random()*H/plank)*plank;
+    const xx=Math.random()*W; g.moveTo(xx,yy); g.lineTo(xx+plank*1.2,yy); g.stroke();
+  }
+  // grain streaks
+  for(let i=0;i<320;i++){
+    g.fillStyle='rgba(255,235,205,'+(Math.random()*0.045)+')';
+    g.fillRect(Math.random()*W, Math.random()*H, Math.random()*110+25, 1);
+  }
+  // stain gradient
+  const grd=g.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0,'rgba(255,240,215,.10)'); grd.addColorStop(.5,'rgba(0,0,0,0)'); grd.addColorStop(1,'rgba(30,16,6,.26)');
+  g.fillStyle=grd; g.fillRect(0,0,W,H);
+  // painted key + apron, the way a broadcast court looks
+  g.fillStyle='rgba(20,52,120,.55)';
+  g.fillRect(W/2-px*2.45, px*0.4, px*4.9, px*5.8);
+  g.fillStyle='rgba(150,32,40,.38)';
+  g.fillRect(0, 0, W, px*0.4);
+  g.strokeStyle='rgba(255,250,240,.9)'; g.lineWidth=Math.max(3,px*0.055); g.lineCap='round';
+  // boundary
+  g.strokeRect(px*0.4, px*0.4, W-px*0.8, H-px*0.8);
+  // baseline = top (behind hoop)
+  const hoopZ = 1.6*px; // from baseline
+  const cx=W/2, cy=hoopZ;
+  // backboard/paint box
+  g.strokeRect(cx-px*2.45, px*0.4, px*4.9, px*5.8);
+  // free throw circle
+  g.beginPath(); g.arc(cx, px*0.4+px*5.8, px*1.8, 0, Math.PI*2); g.stroke();
+  // restricted arc
+  g.beginPath(); g.arc(cx, cy, px*1.25, 0, Math.PI); g.stroke();
+  // three point arc
+  g.beginPath(); g.arc(cx, cy, px*ARC_R, 0, Math.PI); g.stroke();
+  // side straight lines of the arc
+  g.beginPath(); g.moveTo(cx-px*ARC_R, px*0.4); g.lineTo(cx-px*ARC_R, cy); g.moveTo(cx+px*ARC_R, px*0.4); g.lineTo(cx+px*ARC_R, cy); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+const floorMat = new THREE.MeshStandardMaterial({map: courtTex(), roughness:0.24, metalness:0.06, envMapIntensity:1.2});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_W, COURT_L), floorMat);
+floor.rotation.x = -Math.PI/2;
+floor.position.z = 0;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// surrounding dark ground
+const outMat = new THREE.MeshStandardMaterial({color:0x0b0f15, roughness:0.92, metalness:0});
+const out = new THREE.Mesh(new THREE.PlaneGeometry(140,140), outMat);
+out.rotation.x=-Math.PI/2; out.position.y=-0.02; out.receiveShadow=true;
+scene.add(out);
+
+// ---------- arena bowl: tiers, crowd, ribbon boards
+(function buildArena(){
+  const R = 20;
+  // tiers
+  const tierMat = new THREE.MeshStandardMaterial({color:0x141a23, roughness:0.9, metalness:0.02});
+  for(let t=0;t<4;t++){
+    const g = new THREE.Mesh(new THREE.CylinderGeometry(R+t*2.2, R+t*2.2, 1.15+t*0.95, 30, 1, true), tierMat);
+    g.position.y = (1.15+t*0.95)/2 + t*0.95;
+    scene.add(g);
+  }
+  // crowd: one instanced mesh, zero per-frame cost
+  const N = 900;
+  const body = new THREE.BoxGeometry(0.34,0.5,0.3);
+  const crowdMat = new THREE.MeshStandardMaterial({color:0x30384a, roughness:0.95, metalness:0});
+  const inst = new THREE.InstancedMesh(body, crowdMat, N);
+  inst.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc2 = new THREE.Vector3(), pv = new THREE.Vector3();
+  const col = new THREE.Color();
+  for(let i=0;i<N;i++){
+    const a = (i/N)*Math.PI*2 + Math.random()*0.02;
+    const rr = R + 0.8 + Math.random()*6.2;
+    const yy = 1.0 + (rr-R)*0.44 + Math.random()*0.25;
+    pv.set(Math.cos(a)*rr, yy, Math.sin(a)*rr);
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0), -a + Math.PI/2);
+    sc2.set(1, 0.85+Math.random()*0.5, 1);
+    m.compose(pv, q, sc2);
+    inst.setMatrixAt(i, m);
+    const h = 0.02 + Math.random()*0.06;
+    col.setHSL(h, 0.25, 0.16 + Math.random()*0.22);
+    inst.setColorAt(i, col);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  scene.add(inst);
+
+  // LED ribbon boards behind both baselines
+  function ribbon(w,h,z,rot){
+    const c=document.createElement('canvas'); c.width=1024; c.height=96;
+    const g=c.getContext('2d');
+    const grd=g.createLinearGradient(0,0,1024,0);
+    grd.addColorStop(0,'#0b1a3a'); grd.addColorStop(.45,'#1d3f8f'); grd.addColorStop(1,'#0b1a3a');
+    g.fillStyle=grd; g.fillRect(0,0,1024,96);
+    g.fillStyle='rgba(255,190,120,.95)'; g.font='bold 52px ui-sans-serif,sans-serif'; g.textBaseline='middle';
+    g.fillText('HOOPS', 40, 50);
+    g.fillStyle='rgba(255,255,255,.85)'; g.font='bold 44px ui-sans-serif,sans-serif';
+    g.fillText('ONE ON ONE', 560, 50);
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:t}));
+    mesh.position.set(0, 0.75, z); mesh.rotation.y = rot; scene.add(mesh);
+  }
+  ribbon(16, 1.05, -COURT_L/2 - 6.4, 0);
+  ribbon(16, 1.05, COURT_L/2 + 8.2, Math.PI);
+
+  // ceiling rig: reads as arena lights, so an upward camera frame has something in it
+  const ceilMat = new THREE.MeshBasicMaterial({color:0x8fb4ff, transparent:true, opacity:0.5});
+  const lightMat = new THREE.MeshBasicMaterial({color:0xfff0d8});
+  for(let i=0;i<6;i++){
+    const a2 = (i/6)*Math.PI*2;
+    const px2 = Math.cos(a2)*9.5, pz2 = Math.sin(a2)*9.5;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(2.6,0.16,0.9), lightMat);
+    panel.position.set(px2, 11.6, pz2);
+    panel.rotation.y = -a2;
+    scene.add(panel);
+  }
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(15.5,15.5,0.5,32,1,true), ceilMat);
+  ring.position.y = 12.4;
+  scene.add(ring);
+  // roof so the sky is never a void above the rig
+  const roof = new THREE.Mesh(new THREE.CircleGeometry(16, 32), new THREE.MeshBasicMaterial({color:0x0c1220}));
+  roof.rotation.x = Math.PI/2; roof.position.y = 12.8;
+  scene.add(roof);
+})();
+
+// ---------- hoop
+const steel = new THREE.MeshStandardMaterial({color:0x3b4250, roughness:0.42, metalness:0.85});
+const boardMat = new THREE.MeshStandardMaterial({color:0xdfe8f2, roughness:0.14, metalness:0.02, transparent:true, opacity:0.42});
+const rimMat = new THREE.MeshStandardMaterial({color:0xff5a1f, roughness:0.36, metalness:0.8, emissive:0xff3d00, emissiveIntensity:0.24});
+const hoopG = new THREE.Group();
+const bz = HOOPS.z - 0.36;
+const backboard = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 0.05), boardMat);
+backboard.position.set(0, RIM_Y + 0.30, bz);
+backboard.castShadow = true; hoopG.add(backboard);
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11, RIM_Y+1.1, 12), steel);
+pole.position.set(0, (RIM_Y+1.1)/2, bz-0.55); pole.castShadow=true; hoopG.add(pole);
+const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.55), steel);
+arm.position.set(0, RIM_Y+0.62, bz-0.28); hoopG.add(arm);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R+0.02, 0.019, 8, 26), rimMat);
+rim.rotation.x = Math.PI/2; rim.position.copy(HOOPS); hoopG.add(rim);
+const netPts = [];
+const netGeo = new THREE.BufferGeometry();
+const NETN = 12, NETH = 0.42;
+const netPos = new Float32Array(NETN*2*3*2);
+netGeo.setAttribute('position', new THREE.BufferAttribute(netPos,3));
+const net = new THREE.LineSegments(netGeo, new THREE.LineBasicMaterial({color:0xdde6f0, transparent:true, opacity:0.5}));
+hoopG.add(net);
+scene.add(hoopG);
+
+// ---------- ball
+const ballTex = (()=>{
+  const S=512,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  g.fillStyle='#c8621d'; g.fillRect(0,0,S,S);
+  for(let i=0;i<2400;i++){g.fillStyle='rgba(0,0,0,'+Math.random()*0.05+')';g.fillRect(Math.random()*S,Math.random()*S,2,2)}
+  g.strokeStyle='#1b1008'; g.lineWidth=7;
+  g.beginPath(); g.moveTo(0,S/2); g.lineTo(S,S/2); g.stroke();
+  g.beginPath(); g.moveTo(S/2,0); g.lineTo(S/2,S); g.stroke();
+  g.beginPath(); g.arc(S*0.18,S/2,S*0.34,-Math.PI/2,Math.PI/2); g.stroke();
+  g.beginPath(); g.arc(S*0.82,S/2,S*0.34,Math.PI/2,Math.PI*1.5); g.stroke();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+})();
+const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18),
+  new THREE.MeshStandardMaterial({map:ballTex, roughness:0.68, metalness:0.03}));
+ball.castShadow = true; scene.add(ball);
+
+// ---------- players
+// one rig, built once: torso, jersey with a number, shorts, arms, legs, shoes, head.
+// jump lives on an inner group so the whole body leaves the floor without moving the root
+function makePlayer(col, accent, number){
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  const skin = new THREE.MeshStandardMaterial({color:col, roughness:0.72, metalness:0.02});
+  const kit  = new THREE.MeshStandardMaterial({color:accent, roughness:0.55, metalness:0.05});
+  const trim = new THREE.MeshStandardMaterial({color:0xf2f6fb, roughness:0.5, metalness:0.05});
+  const dark = new THREE.MeshStandardMaterial({color:0x11161f, roughness:0.8, metalness:0.05});
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.215,0.42,6,12), kit);
+  torso.position.y = 1.19; torso.castShadow=true; body.add(torso);
+
+  // jersey shoulder trim
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.115,0.018,6,16), trim);
+  collar.rotation.x = Math.PI/2; collar.position.y = 1.46; body.add(collar);
+
+  // number on the back, drawn once into a canvas
+  if(number){
+    const c=document.createElement('canvas'); c.width=64; c.height=64;
+    const g2=c.getContext('2d');
+    g2.fillStyle='rgba(0,0,0,0)'; g2.fillRect(0,0,64,64);
+    g2.fillStyle='#f4f8ff'; g2.font='bold 46px ui-sans-serif,sans-serif';
+    g2.textAlign='center'; g2.textBaseline='middle'; g2.fillText(String(number),32,34);
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+    const plate=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2), new THREE.MeshBasicMaterial({map:t, transparent:true}));
+    plate.position.set(0,1.24,-0.215); plate.rotation.y=Math.PI; body.add(plate);
+  }
+
+  const hip = new THREE.Mesh(new THREE.CapsuleGeometry(0.19,0.14,6,10), kit);
+  hip.position.y = 0.87; hip.castShadow=true; body.add(hip);
+
+  // shorts: two legs, wider than the thighs
+  const shortL = new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.135,0.32,10), kit);
+  shortL.position.set(-0.105,0.76,0); shortL.castShadow=true; body.add(shortL);
+  const shortR = shortL.clone(); shortR.position.x = 0.105; body.add(shortR);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135,16,12), skin);
+  head.position.y = 1.64; head.castShadow=true; body.add(head);
+  // hair cap so the head isnt a bare ball
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138,14,10,0,Math.PI*2,0,Math.PI*0.55), dark);
+  hair.position.y = 1.655; body.add(hair);
+
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.062,0.42,4,8), skin);
+  const armR = armL.clone();
+  armL.position.set(-0.275,1.2,0); armR.position.set(0.275,1.2,0);
+  armL.castShadow=armR.castShadow=true; body.add(armL, armR);
+  // sleeves
+  const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.07,0.13,8), trim);
+  sleeveL.position.set(-0.275,1.4,0); body.add(sleeveL);
+  const sleeveR = sleeveL.clone(); sleeveR.position.x = 0.275; body.add(sleeveR);
+
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.62,4,8), skin);
+  const legR = legL.clone();
+  legL.position.set(-0.11,0.44,0); legR.position.set(0.11,0.44,0);
+  legL.castShadow=legR.castShadow=true; body.add(legL, legR);
+
+  // shoes
+  const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.09,0.28), trim);
+  shoeL.position.set(-0.11,0.055,0.035); shoeL.castShadow=true; body.add(shoeL);
+  const shoeR = shoeL.clone(); shoeR.position.x = 0.11; body.add(shoeR);
+  const soleL = new THREE.Mesh(new THREE.BoxGeometry(0.135,0.03,0.29), dark);
+  soleL.position.set(-0.11,0.015,0.035); body.add(soleL);
+  const soleR = soleL.clone(); soleR.position.x = 0.11; body.add(soleR);
+
+  root.userData = {armL, armR, legL, legR, torso, body, head, hair};
+  scene.add(root);
+  return root;
+}
+const you = makePlayer(0xd8a071, 0x1d3f6b, 7);
+const ai  = makePlayer(0xb98a63, 0xe8eef5, 23);
+
+// ---------- game state
+const G = {
+  running:false, over:false,
+  mine:0, theirs:0,
+  holder:'you',           // 'you' | 'ai' | null  (null = loose ball)
+  cleared:false,          // must clear past arc after defensive board
+  shotClock:12, gameClock:0,
+  charge:0, charging:false,
+  stealCd:0, crossCd:0,
+  msgT:0, scoreLockT:0,
+  lastScorer:null,
+  stam:1,               // your stamina, drains on a hard drive
+  stamA:1,              // defender stamina
+  hot:0,                // consecutive makes, drives the heating up cue
+  streakYou:0, streakAi:0,
+  shake:0               // camera punch on a dunk or a big shot
+};
+const B = {pos:new THREE.Vector3(0,1.0,2), vel:new THREE.Vector3(), live:false, spin:new THREE.Vector3()};
+const P = {
+  you:{pos:new THREE.Vector3(0,0,3.4), vel:new THREE.Vector3(), facing:0, box:0.34, jump:0, jumpV:0, shotPose:0, celeb:0},
+  ai:{pos:new THREE.Vector3(0,0,-1.6), vel:new THREE.Vector3(), facing:Math.PI, box:0.34, jump:0, jumpV:0, shotPose:0, celeb:0}
+};
+function startJump(who){
+  const p = P[who];
+  if(p.jump > 0.01) return false;
+  p.jumpV = 3.5;
+  return true;
+}
+const Y = P.you, A = P.ai;
+
+// ---------- input
+const input = {x:0, y:0, shoot:false, steal:false, cross:false};
+const keys = {};
+addEventListener('keydown', e=>{ keys[e.key.toLowerCase()]=1;
+  if(e.key===' ') { if(!input.shoot) startCharge(); }
+  if(e.key.toLowerCase()==='f') input.steal=true;
+  if(e.key.toLowerCase()==='e') input.cross=true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())) e.preventDefault();
+});
+addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=0;
+  if(e.key===' ') releaseCharge();
+  if(e.key.toLowerCase()==='f') input.steal=false;
+  if(e.key.toLowerCase()==='e') input.cross=false;
+});
+
+// stick
+const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
+let stickId = null, stickO = {x:0,y:0};
+function stickStart(e){
+  const t = e.changedTouches ? e.changedTouches[0] : e;
+  stickId = t.identifier ?? 'm';
+  const r = stickEl.getBoundingClientRect();
+  stickO = {x:r.left+r.width/2, y:r.top+r.height/2};
+  stickMove(e);
+}
+function stickMove(e){
+  if(stickId===null) return;
+  let t = null;
+  if(e.changedTouches){ for(const c of e.changedTouches) if(c.identifier===stickId) t=c; }
+  else t = e;
+  if(!t) return;
+  let dx = t.clientX-stickO.x, dy = t.clientY-stickO.y;
+  const m = Math.hypot(dx,dy), R = 52;
+  if(m>R){ dx = dx/m*R; dy = dy/m*R; }
+  knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+  // gentle deadzone so tiny thumb jitters dont walk the player
+  const nm = Math.min(1, Math.max(0, (m-6)/ (R-6)));
+  const inv = m>0.001 ? nm/m : 0;
+  input.x = dx*inv/R; input.y = dy*inv/R;
+}
+function stickEnd(e){
+  if(stickId===null) return;
+  let hit = !e.changedTouches;
+  if(e.changedTouches) for(const c of e.changedTouches) if(c.identifier===stickId) hit=true;
+  if(!hit) return;
+  stickId=null; input.x=0; input.y=0; knobEl.style.transform='translate(0,0)';
+}
+stickEl.addEventListener('touchstart', e=>{e.preventDefault();stickStart(e)},{passive:false});
+stickEl.addEventListener('touchmove', e=>{e.preventDefault();stickMove(e)},{passive:false});
+stickEl.addEventListener('touchend', e=>{e.preventDefault();stickEnd(e)},{passive:false});
+stickEl.addEventListener('touchcancel', e=>{e.preventDefault();stickEnd(e)},{passive:false});
+
+function holdBtn(id, down, up){
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e=>{e.preventDefault(); el.classList.add('down'); down();},{passive:false});
+  el.addEventListener('touchend', e=>{e.preventDefault(); el.classList.remove('down'); if(up) up();},{passive:false});
+  el.addEventListener('touchcancel', ()=>{ el.classList.remove('down'); if(up) up();});
+  el.addEventListener('mousedown', e=>{e.preventDefault(); el.classList.add('down'); down();});
+  el.addEventListener('mouseup', ()=>{ el.classList.remove('down'); if(up) up();});
+}
+holdBtn('btnS', ()=>{
+  if(G.holder==='you') startCharge();
+  else { startJump('you'); sfx('dribble'); }   // on defence the same button contests the shot
+}, ()=>{ releaseCharge(); });
+holdBtn('btnX', ()=>{ input.steal=true; }, ()=>{ input.steal=false; });
+holdBtn('btnK', ()=>{ input.cross=true; }, ()=>{ input.cross=false; });
+
+// ---------- audio (synth only, no assets, unlocked by the first tap)
+let AC = null, crowdGain = null, crowdSrc = null;
+function audioBoot(){
+  if(AC) return;
+  try{
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    // arena murmur: filtered noise bed
+    const len = AC.sampleRate*2;
+    const buf = AC.createBuffer(1, len, AC.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = (Math.random()*2-1)*0.5;
+    crowdSrc = AC.createBufferSource(); crowdSrc.buffer = buf; crowdSrc.loop = true;
+    const lp = AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420;
+    crowdGain = AC.createGain(); crowdGain.gain.value = 0.05;
+    crowdSrc.connect(lp).connect(crowdGain).connect(AC.destination);
+    crowdSrc.start();
+  }catch(e){ AC = null; }
+}
+function tone(freq, dur, type='sine', gain=0.16, slideTo){
+  if(!AC) return;
+  const o = AC.createOscillator(), g2 = AC.createGain();
+  o.type = type; o.frequency.value = freq;
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, AC.currentTime+dur);
+  g2.gain.value = gain;
+  g2.gain.exponentialRampToValueAtTime(0.0008, AC.currentTime+dur);
+  o.connect(g2).connect(AC.destination);
+  o.start(); o.stop(AC.currentTime+dur+0.02);
+}
+function sfx(kind){
+  if(!AC) return;
+  if(kind==='dribble') tone(78, 0.075, 'sine', 0.10, 46);
+  else if(kind==='rim') tone(310, 0.16, 'triangle', 0.13, 190);
+  else if(kind==='swish') tone(1250, 0.13, 'sine', 0.06, 500);
+  else if(kind==='buzzer'){ tone(190, 0.85, 'sawtooth', 0.15); }
+  else if(kind==='green'){ tone(880, 0.09, 'sine', 0.10); setTimeout(()=>tone(1320,0.12,'sine',0.09),70); }
+  else if(kind==='steal') tone(520, 0.10, 'square', 0.08, 300);
+  else if(kind==='roar'){
+    if(crowdGain) {
+      crowdGain.gain.cancelScheduledValues(AC.currentTime);
+      crowdGain.gain.setValueAtTime(0.28, AC.currentTime);
+      crowdGain.gain.exponentialRampToValueAtTime(0.05, AC.currentTime+2.2);
+    }
+  }
+}
+
+// ---------- shooting
+const meterEl = document.getElementById('meter'), mfill = document.getElementById('mfill');
+function startCharge(){
+  if(!G.running || G.holder!=='you' || G.charging) return;
+  G.charging = true; G.charge = 0;
+  const dist = distToHoop(Y.pos), {centre, half} = shotWindow(dist);
+  const zEl = document.getElementById('mzone');
+  zEl.style.left = ((centre-half)*100).toFixed(1)+'%';
+  zEl.style.width = (half*200).toFixed(1)+'%';
+  meterEl.classList.add('on');
+}
+function releaseCharge(){
+  if(!G.charging) return;
+  G.charging = false;
+  meterEl.classList.remove('on');
+  const c = G.charge;
+  G.charge = 0;
+  if(!G.running || G.holder!=='you') return;
+  shootFrom(Y, c, 'you');
+}
+// charge fills and wraps back down so timing matters
+function tickCharge(dt){
+  if(!G.charging) return;
+  G.charge += dt*0.62;
+  if(G.charge>1) G.charge = 0;   // wrap, so you must release in the window
+  mfill.style.width = (G.charge*100).toFixed(0)+'%';
+}
+function shotWindow(dist){
+  // perfect window (centre, half-width) depends on distance, legs and streak
+  const centre = THREE.MathUtils.clamp(0.52 + (dist-4)*0.045, 0.42, 0.9);
+  let half = THREE.MathUtils.clamp(0.16 - (dist-4)*0.012, 0.055, 0.17);
+  half *= (0.72 + G.stam*0.4);              // tired legs, tighter window
+  if(G.streakYou >= 3) half *= 1.12;        // heating up, slightly forgiving
+  half = THREE.MathUtils.clamp(half*1.3, 0.06, 0.24);
+  return {centre, half};
+}
+function shootFrom(who, charge, tag){
+  const dist = Math.hypot(HOOPS.x-who.pos.x, HOOPS.z-who.pos.z);
+  const {centre, half} = shotWindow(dist);
+  // resolve timing quality
+  let q = 1 - Math.min(1, Math.abs(charge-centre)/(half*1.55));
+  q = Math.pow(Math.max(0, q), 0.62);   // a slightly late release still has a chance
+  // contest from defender
+  const def = tag==='you' ? A : Y;
+  const d2 = Math.hypot(def.pos.x-who.pos.x, def.pos.z-who.pos.z);
+  const facingDot = (()=>{
+    const dx = who.pos.x-def.pos.x, dz = who.pos.z-def.pos.z, m=Math.hypot(dx,dz)||1;
+    return 1;
+  })();
+  const contest = THREE.MathUtils.clamp(1 - Math.max(0,(2.0-d2))/2.0*0.8, 0.5, 1);
+  const near = THREE.MathUtils.clamp(1 - Math.max(0,(1.3-d2))/1.3, 0.6, 1);
+  const skill = q * contest * near;
+  // base make chance from quality
+  const long = THREE.MathUtils.clamp((dist-7.2)*0.035, 0, 0.08);
+  // a green release that is actually open should drop, that is the whole point of the meter
+  let chance = THREE.MathUtils.clamp(skill*0.96 - 0.02 - long, 0, 0.95);
+  // at the rim a body on you is interference, not a brick wall: layups still fall
+  if(dist < 3.6){
+    chance = THREE.MathUtils.clamp(Math.max(chance, 0.55 + q*0.3 - contest*0.18), 0, 0.94);
+  }
+  // dunk: inside the paint, defender not on top of you, some legs left
+  if(tag==='you' && dist < 1.6 && d2 > 0.62 && G.stam > 0.2 && charge > 0.3){
+    G.stam = Math.max(0, G.stam-0.3);
+    P.you.shotPose = 1; P.you.jumpV = 4.6; P.you.jump = 0.01;
+    B.pos.set(HOOPS.x, HOOPS.y+0.42, HOOPS.z+0.05);
+    B.vel.set(0, -3.2, -0.4);
+    B.live = true; G.holder = null; G.scored = false;
+    G.shotBy = 'you'; G.shotValue = 2; G.shotClock = 12;
+    G.charging = false; meterEl.classList.remove('on'); G.charge = 0;
+    G.shake = 0.09; G.feed = {label:'SLAM', col:'#ff9f4d', t:1.2};
+    sfx('roar');
+    return;
+  }
+
+  // the defender reads your release and leaves its feet if it is close
+  if(tag==='you' && d2 < 1.6 && def.jump <= 0.02 && Math.random() < 0.7){
+    def.jumpV = 3.3; def.jump = 0.01;
+  }
+  // blocked: defender jumped inside your landing space
+  const defJumped = def.jump > 0.25 && d2 < 1.15;
+  const blocked = defJumped && Math.random() < THREE.MathUtils.clamp(0.55 - (1-contest)*0.3, 0.12, 0.55);
+  const make = blocked ? false : Math.random() < chance;
+
+  // release readout: this is the 2k part, you get told what you did
+  if(tag==='you'){
+    const off = charge - centre;
+    let label = 'LATE', col = '#ff8a6b';
+    if(Math.abs(off) <= half*0.32){ label = 'GREEN'; col = '#55e58a'; sfx('green'); }
+    else if(Math.abs(off) <= half){ label = off<0 ? 'SLIGHTLY EARLY' : 'SLIGHTLY LATE'; col = '#ffd166'; }
+    else if(off < 0) label = 'EARLY';
+    G.feed = {label, col, t: 1.0};
+  }
+
+  const from = new THREE.Vector3(who.pos.x, 1.55, who.pos.z);
+  // aim point: inside the hoop if it is going in, off it if not.
+  // the ball is 12cm and the rim 23cm, so the centre has to pass within ~7cm
+  const aim = HOOPS.clone();
+  if(make){
+    aim.x += (Math.random()-0.5)*0.055;
+    aim.z += (Math.random()-0.5)*0.055;
+  } else {
+    const err = (1-q)*0.55 + 0.1 + (1-contest)*0.18 + (1-near)*0.16;
+    aim.x += (Math.random()<0.5?-1:1)*(0.17+Math.random()*err*1.1);
+    aim.z += (Math.random()<0.5?-1:1)*(0.12+Math.random()*err*0.7);
+  }
+  aim.y += 0.01;
+
+  // arc: apex sits above the rim, scaled with range, then the descending root gives T
+  const apex = RIM_Y + 0.42 + dist*0.035;
+  const vy = Math.sqrt(Math.max(0.5, 2*Math.abs(GRAV)*(apex - from.y)));
+  const disc = vy*vy + 2*GRAV*(aim.y - from.y);   // GRAV negative
+  let T = disc > 0 ? (vy + Math.sqrt(disc))/(-GRAV) : 1.0;  // descending solution
+  T = THREE.MathUtils.clamp(T, 0.5, 2.2);
+  B.vel.set((aim.x-from.x)/T, (aim.y-from.y)/T - 0.5*GRAV*T, (aim.z-from.z)/T);
+  B.pos.copy(from);
+  B.live = true;
+  G.holder = null;
+  G.scored = false;
+  G.cleared = false;
+  G.shotBy = tag;
+  G.shotValue = dist > ARC_R ? 3 : 2;
+  G.shotClock = 12;
+  G.charging = false; meterEl.classList.remove('on'); G.charge=0;
+  G.dbg = {make, blocked, chance:+chance.toFixed(2), q:+q.toFixed(2), T:+T.toFixed(2), aimX:+aim.x.toFixed(3), aimZ:+aim.z.toFixed(3), dist:+dist.toFixed(2)};
+  // shot pose on the shooter
+  who.shotPose = 1;
+  startJump(tag==='you' ? 'you' : 'ai');
+  G.shake = blocked ? 0.05 : 0;
+  if(blocked) showMsg('BLOCKED', 0.8, '#ff6b6b');
+}
+
+// ---------- helpers
+const msgEl = document.getElementById('msg');
+function showMsg(t, ttl=1.1, col='#ffd166'){
+  msgEl.textContent = t; msgEl.style.color = col;
+  msgEl.classList.add('show'); G.msgT = ttl;
+}
+function clampCourt(v, pad=0.6){
+  v.x = THREE.MathUtils.clamp(v.x, -COURT_W/2+pad, COURT_W/2-pad);
+  v.z = THREE.MathUtils.clamp(v.z, -COURT_L/2+pad, COURT_L/2-pad);
+}
+function distToHoop(v){ return Math.hypot(v.x-HOOPS.x, v.z-HOOPS.z); }
+
+// ---------- reset
+function resetBall(toWho){
+  G.holder = toWho;
+  G.cleared = toWho==='you' ? false : false;
+  G.shotClock = 12;
+  B.live = false; B.vel.set(0,0,0);
+  if(toWho==='you'){
+    Y.pos.set(0,0, 2.6); A.pos.set(0,0, -1.4);
+  } else {
+    A.pos.set(0,0, 2.6); Y.pos.set(0,0, -1.4);
+  }
+  G.cleared = true;
+  Y.vel.set(0,0,0); A.vel.set(0,0,0);
+}
+function newGame(){
+  G.mine=0; G.theirs=0; G.over=false; G.running=true;
+  G.stam=1; G.stamA=1; G.streakYou=0; G.streakAi=0; G.feed=null;
+  P.you.jump=0; P.you.jumpV=0; P.you.shotPose=0; P.you.celeb=0;
+  P.ai.jump=0; P.ai.jumpV=0; P.ai.shotPose=0; P.ai.celeb=0;
+  document.getElementById('sYou').textContent='0';
+  document.getElementById('sThem').textContent='0';
+  document.getElementById('end').classList.remove('on');
+  document.getElementById('menu').style.display='none';
+  resetBall('you');
+  showMsg('CHECK', 1.2, '#9dc2ff');
+}
+function endGame(won){
+  G.running=false; G.over=true;
+  document.getElementById('endBig').textContent = won ? 'YOU WIN' : 'YOU LOST';
+  document.getElementById('endBig').style.color = won ? '#ffb36b' : '#7fb3ff';
+  document.getElementById('endSub').textContent = G.mine+' - '+G.theirs;
+  document.getElementById('end').classList.add('on');
+}
+
+// ---------- scoring
+function score(who){
+  if(G.over) return;
+  const v = G.shotValue||2;
+  sfx('roar'); sfx('swish');
+  P[who].celeb = 0.9;
+  G.shake = 0.035;
+  if(who==='you'){ G.streakYou++; G.streakAi=0; } else { G.streakAi++; G.streakYou=0; }
+  if(who==='you' && G.streakYou >= 3) showMsg('HEATING UP', 1.0, '#ff9f4d');
+  if(who==='you'){ G.mine += v; document.getElementById('sYou').textContent = G.mine; }
+  else { G.theirs += v; document.getElementById('sThem').textContent = G.theirs; }
+  showMsg(who==='you' ? '+'+v : 'ROOK +'+v, 1.2, who==='you'?'#ffd166':'#7fb3ff');
+  if(G.mine>=WIN_SCORE && G.mine-G.theirs>=2){ setTimeout(()=>endGame(true), 700); G.over=true; return; }
+  if(G.theirs>=WIN_SCORE && G.theirs-G.mine>=2){ setTimeout(()=>endGame(false), 700); G.over=true; return; }
+  G.scoreLockT = 0.9;
+  setTimeout(()=>{ if(!G.over) resetBall(who==='you'?'ai':'you'); }, 850);
+}
+
+// ---------- physics
+function ballPhys(dt){
+  if(!B.live) return;
+  // remember where the ball was, so a fast shot cannot tunnel past the rim
+  const px = B.pos.x, py = B.pos.y, pz = B.pos.z;
+  B.vel.y += GRAV*dt;
+  B.pos.addScaledVector(B.vel, dt);
+  // rim collide
+  const dx = B.pos.x-HOOPS.x, dz = B.pos.z-HOOPS.z;
+  const rad = Math.hypot(dx,dz);
+
+  // score detect: swept test. did the ball cross the rim plane downward this step,
+  // and was it inside the hoop at the moment it crossed?
+  if(!G.scored && B.vel.y < 0 && py >= RIM_Y && B.pos.y <= RIM_Y){
+    const span = py - B.pos.y;
+    const t = span > 1e-6 ? (py - RIM_Y)/span : 0;   // 0 = last frame, 1 = now
+    const cx = px + (B.pos.x-px)*t;
+    const cz = pz + (B.pos.z-pz)*t;
+    const crossR = Math.hypot(cx-HOOPS.x, cz-HOOPS.z);
+    if(crossR < RIM_R - 0.015){
+      G.scored = true;
+      B.pos.set(cx, RIM_Y-0.02, cz);   // snap to the rim for the net animation
+      B.vel.multiplyScalar(0.55);
+      score(G.shotBy);
+    }
+  }
+  // rim ring bounce. a ball already dropping inside the hoop is let through,
+  // otherwise a clean shot clips the ring on the way down and dies on the rim
+  const droppingIn = B.vel.y < 0 && rad < RIM_R + 0.12;   // over the mouth of the hoop, let it drop
+  if(!droppingIn && Math.abs(B.pos.y-RIM_Y)<0.09 && Math.abs(rad-(RIM_R+0.05))<0.10){
+    const nx = rad>0.001?dx/rad:1, nz = rad>0.001?dz/rad:0;
+    const vn = B.vel.x*nx + B.vel.z*nz;
+    B.vel.x -= 1.7*vn*nx; B.vel.z -= 1.7*vn*nz;
+    B.vel.multiplyScalar(0.66);
+    if(Math.random()<0.4) showMsg('RIM', .5, '#8899aa');
+  }
+  // backboard
+  if(B.pos.z < bz && B.pos.z > bz-0.12 && Math.abs(B.pos.x)<0.94 && B.pos.y>RIM_Y-0.25 && B.pos.y<RIM_Y+0.85){
+    if(B.vel.z<0){ B.pos.z = bz+0.02; B.vel.z *= -0.5; B.vel.x*=0.8; B.vel.y*=0.85; }
+  }
+  // floor
+  if(B.pos.y < BALL_R){
+    B.pos.y = BALL_R;
+    if(Math.abs(B.vel.y) > 0.6){
+      B.vel.y = -B.vel.y*0.72;
+      B.vel.x *= 0.86; B.vel.z *= 0.86;
+    } else {
+      B.vel.set(B.vel.x*0.9, 0, B.vel.z*0.9);
+      if(Math.hypot(B.vel.x,B.vel.z)<0.35){ B.vel.set(0,0,0); B.live=false; B.grounded = true; }
+    }
+  }
+  // walls
+  if(B.pos.x < -COURT_W/2 - 2.5 || B.pos.x > COURT_W/2 + 2.5 || B.pos.z > COURT_L/2 + 2.5 || B.pos.z < -COURT_L/2 - 5){
+    B.pos.set(0, 1.2, 1); B.vel.set(0,0,0); B.live=false;
+  }
+  // spin visual
+  ball.position.copy(B.pos);
+  ball.rotation.x += B.vel.z*dt*4;
+  ball.rotation.z -= B.vel.x*dt*4;
+}
+
+function pickupCheck(){
+  if(G.holder) return;
+  // a low ball can be caught on the hop, not only once it has fully stopped.
+  // before this, a rebound that kept rolling left nobody able to pick it up
+  const catchable = !B.live || B.pos.y < 0.78;
+  if(!catchable) return;
+  const dY = Math.hypot(B.pos.x-Y.pos.x, B.pos.z-Y.pos.z);
+  const dA = Math.hypot(B.pos.x-A.pos.x, B.pos.z-A.pos.z);
+  const near = B.pos.y < 1.5;
+  if(!near) return;
+  const reach = B.live ? 0.82 : 0.65;
+  if(dY < reach && dY <= dA){
+    G.holder='you'; B.grounded=false;
+    G.cleared = false;
+    showMsg('BALL', .5, '#ffd166');
+  } else if(dA < reach){
+    G.holder='ai'; B.grounded=false;
+    G.cleared = false;
+  }
+}
+
+// ---------- movement
+function movePlayer(who, dt, mx, mz, speedMul){
+  const p = P[who];
+  // sprint costs stamina, so a hard drive is a choice and not free speed
+  const push = Math.hypot(mx,mz);
+  let stamMul = 1;
+  if(who==='you'){
+    const sprinting = push > 0.92 && G.stam > 0.06;
+    stamMul = sprinting ? 1.22 : 1;
+    G.stam = THREE.MathUtils.clamp(G.stam + (sprinting? -dt*0.22 : dt*0.16), 0, 1);
+  } else {
+    const sprinting = push > 0.92 && G.stamA > 0.06;
+    stamMul = sprinting ? 1.12 : 1;
+    G.stamA = THREE.MathUtils.clamp(G.stamA + (sprinting? -dt*0.18 : dt*0.15), 0, 1);
+  }
+  const spd = 4.9 * (speedMul||1) * stamMul * (p.jump>0.05? 0.55 : 1);
+  const ax = mx*spd, az = mz*spd;
+  p.vel.x += (ax - p.vel.x)*Math.min(1, dt*11);
+  p.vel.z += (az - p.vel.z)*Math.min(1, dt*11);
+  p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt;
+  clampCourt(p.pos);
+  // cannot walk through the other guy
+  const o = who==='you'?A:Y;
+  const dx = p.pos.x-o.pos.x, dz = p.pos.z-o.pos.z;
+  const m = Math.hypot(dx,dz);
+  const minD = 0.84;
+  if(m < minD && m > 0.0001){
+    const push = (minD-m)*0.5;
+    p.pos.x += dx/m*push; p.pos.z += dz/m*push;
+    o.pos.x -= dx/m*push; o.pos.z -= dz/m*push;
+    clampCourt(p.pos); clampCourt(o.pos);
+  }
+  if(Math.hypot(p.vel.x,p.vel.z)>0.15){
+    p.facing = Math.atan2(p.vel.x, p.vel.z);
+  }
+}
+function animatePlayer(who, dt, moving){
+  const g = who==='you'?you:ai;
+  const p = P[who];
+  g.position.set(p.pos.x, 0, p.pos.z);
+  g.rotation.y = p.facing;
+  const u = g.userData;
+  const ph = performance.now()*0.006;
+  const amp = moving? 0.42 : 0.07;
+
+  // jump arc lives on the inner body group
+  if(p.jumpV !== 0 || p.jump > 0){
+    p.jumpV += GRAV*dt*0.62;
+    p.jump += p.jumpV*dt;
+    if(p.jump <= 0){ p.jump = 0; p.jumpV = 0; }
+  }
+  u.body.position.y = p.jump;
+
+  // running cycle, faster stride when the legs are actually working
+  u.legL.rotation.x = Math.sin(ph)*amp;
+  u.legR.rotation.x = -Math.sin(ph)*amp;
+  u.armL.rotation.x = -Math.sin(ph)*amp*0.85;
+  u.armR.rotation.x = Math.sin(ph)*amp*0.85;
+
+  // shot pose: both arms up, body extends
+  if(p.shotPose > 0){
+    p.shotPose = Math.max(0, p.shotPose - dt*2.6);
+    const k = Math.min(1, p.shotPose);
+    u.armL.rotation.x = -2.45*k;
+    u.armR.rotation.x = -2.6*k;
+    u.legL.rotation.x *= (1-k);
+    u.legR.rotation.x *= (1-k);
+    u.torso.rotation.x = -0.16*k;
+  } else {
+    u.torso.rotation.x = 0;
+  }
+
+  // celebrate on a make: arms out, small hop
+  if(p.celeb > 0){
+    p.celeb = Math.max(0, p.celeb - dt);
+    u.armL.rotation.z = Math.sin(p.celeb*22)*0.5 - 0.35;
+    u.armR.rotation.z = -Math.sin(p.celeb*22)*0.5 + 0.35;
+    u.body.position.y = p.jump + Math.abs(Math.sin(p.celeb*16))*0.12;
+  } else {
+    u.armL.rotation.z = 0; u.armR.rotation.z = 0;
+  }
+
+  // bob
+  u.torso.position.y = 1.19 + (moving? Math.abs(Math.sin(ph))*0.032 : Math.sin(ph*0.4)*0.012);
+}
+function holdBall(who){
+  const p = P[who], g = who==='you'?you:ai;
+  const f = p.facing;
+  const t = performance.now()*0.001;
+  const moving = Math.hypot(p.vel.x,p.vel.z) > 0.6;
+  // dribble: ball bounces between hand height and the floor on a real beat
+  const beat = moving ? 5.4 : 3.4;
+  const ph = (t*beat) % 1;
+  const bounce = Math.abs(Math.sin(ph*Math.PI));
+  const handH = 1.28;
+  const y = 0.16 + bounce*(handH-0.16);
+  const reach = 0.44;
+  B.pos.set(
+    p.pos.x + Math.sin(f)*reach*0.45,
+    y,
+    p.pos.z + Math.cos(f)*reach*0.45
+  );
+  ball.position.copy(B.pos);
+  ball.rotation.x += (moving? 9 : 5)*0.016;
+  // hand follows the ball down instead of freezing in one pose
+  g.userData.armR.rotation.x = -1.15 - (1-bounce)*0.5;
+  if(ph > 0.985) sfx('dribble');
+}
+
+// ---------- AI
+const AI = {thinkT:0, mode:'guard', target:new THREE.Vector3(), jitter:0, shootWant:0};
+function aiTick(dt){
+  AI.thinkT -= dt;
+  const hoopD = distToHoop(A.pos);
+  if(G.holder==='ai'){
+    // drive to hoop, shoot when close or when contested
+    const toHoop = new THREE.Vector3(HOOPS.x-A.pos.x, 0, HOOPS.z-A.pos.z);
+    const dl = toHoop.length()||1;
+    toHoop.multiplyScalar(1/dl);
+    // pick a spot: if far, drive; if within 5.4, pull up with some probability
+    AI.shootWant += dt;
+    let speed = 1.0;
+    // avoid the player
+    const away = new THREE.Vector3(A.pos.x-Y.pos.x, 0, A.pos.z-Y.pos.z);
+    const am = away.length()||1;
+    const pressure = Math.max(0, (2.0-am))/2.0;
+    const mx = toHoop.x + (away.x/am)*pressure*0.9;
+    const mz = toHoop.z + (away.z/am)*pressure*0.9;
+    const m = Math.hypot(mx,mz)||1;
+    movePlayer('ai', dt, mx/m, mz/m, 0.96);
+    if(hoopD < 5.6 && AI.shootWant > 0.55 + Math.random()*0.5){
+      AI.shootWant = 0;
+      aiShoot();
+    } else if(hoopD < 3.0){
+      AI.shootWant += dt*2.4;
+    }
+  } else if(G.holder==='you'){
+    // guard: sit between ball and hoop
+    const mid = new THREE.Vector3((Y.pos.x+HOOPS.x)/2, 0, (Y.pos.z+HOOPS.z)/2);
+    const t = new THREE.Vector3(mid.x*0.62 + Y.pos.x*0.38, 0, mid.z*0.62 + Y.pos.z*0.38);
+    const dx = t.x-A.pos.x, dz = t.z-A.pos.z;
+    const dm = Math.hypot(dx,dz);
+    if(dm>0.15) movePlayer('ai', dt, dx/dm, dz/dm, 0.99);
+    else movePlayer('ai', dt, 0, 0, 1);
+  } else {
+    // loose ball: chase
+    const dx = B.pos.x-A.pos.x, dz = B.pos.z-A.pos.z;
+    const dm = Math.hypot(dx,dz)||1;
+    movePlayer('ai', dt, dx/dm, dz/dm, 1.0);
+  }
+}
+function aiShoot(){
+  const dist = distToHoop(A.pos);
+  // ai accuracy: decent, worse when contested
+  const d2 = Math.hypot(A.pos.x-Y.pos.x, A.pos.z-Y.pos.z);
+  const contest = THREE.MathUtils.clamp(1 - Math.max(0,(2.0-d2))/2.0*0.85, 0.15, 1);
+  const base = THREE.MathUtils.clamp(0.72 - (dist-2.5)*0.055, 0.30, 0.74) * contest;
+  const make = Math.random() < base;
+  const from = new THREE.Vector3(A.pos.x, 1.58, A.pos.z);
+  const aim = HOOPS.clone();
+  if(make){ aim.x += (Math.random()-0.5)*0.055; aim.z += (Math.random()-0.5)*0.055; }
+  else {
+    const err = (1-base)*0.7 + 0.1;
+    aim.x += (Math.random()<0.5?-1:1)*(0.18+Math.random()*err*1.1);
+    aim.z += (Math.random()<0.5?-1:1)*(0.13+Math.random()*err*0.7);
+  }
+  const apex = RIM_Y + 0.42 + dist*0.035;
+  const vy = Math.sqrt(Math.max(0.5, 2*Math.abs(GRAV)*(apex - from.y)));
+  const disc = vy*vy + 2*GRAV*(aim.y - from.y);
+  let T = disc > 0 ? (vy + Math.sqrt(disc))/(-GRAV) : 1.0;
+  T = THREE.MathUtils.clamp(T, 0.5, 2.2);
+  B.vel.set((aim.x-from.x)/T, (aim.y-from.y)/T - 0.5*GRAV*T, (aim.z-from.z)/T);
+  B.pos.copy(from); B.live = true; G.holder = null;
+  G.shotBy='ai'; G.shotValue = dist > ARC_R ? 3 : 2;
+  G.scored=false; G.shotClock=12; G.cleared=false;
+}
+
+// ---------- steal / cross
+function trySteal(dt){
+  if(G.stealCd>0){ G.stealCd -= dt; }
+  if(!input.steal || G.stealCd>0.55) return;
+  if(G.holder!=='ai') return;
+  const d = Math.hypot(Y.pos.x-A.pos.x, Y.pos.z-A.pos.z);
+  if(d > 1.05) return;
+  G.stealCd = 0.55;
+  const chance = 0.30 + (1 - d/1.05)*0.28;
+  if(Math.random() < chance){
+    G.holder = 'you';
+    showMsg('STRIP', .8, '#7dffa8');
+  } else {
+    showMsg('NO', .5, '#8899aa');
+  }
+}
+function tryCross(dt){
+  if(G.crossCd>0) G.crossCd -= dt;
+  if(!input.cross || G.crossCd>0.8) return;
+  if(G.holder!=='you') return;
+  G.crossCd = 0.8;
+  const d = Math.hypot(Y.pos.x-A.pos.x, Y.pos.z-A.pos.z);
+  if(d<2.0){
+    // shove the defender a bit and burst forward
+    const dx = A.pos.x-Y.pos.x, dz = A.pos.z-Y.pos.z, m=Math.hypot(dx,dz)||1;
+    A.pos.x += dx/m*0.55; A.pos.z += dz/m*0.55; clampCourt(A.pos);
+    Y.vel.x += Math.sin(Y.facing)*2.4; Y.vel.z += Math.cos(Y.facing)*2.4;
+    showMsg('CROSS', .6, '#ffd166');
+  }
+}
+
+// ---------- camera
+const camTarget = new THREE.Vector3();
+const lookNow = new THREE.Vector3(0, 1.15, -3);
+const camWant = new THREE.Vector3();
+const awayTmp = new THREE.Vector3();
+let fovNow = 58;
+function camTick(dt){
+  // broadcast cam: sits behind the ball handler at a 3/4 angle, hoop always in frame,
+  // then punches in on a live shot the way a 2K camera does
+  const focus = G.holder==='you' ? Y.pos : (G.holder==='ai' ? A.pos : B.pos);
+  awayTmp.set(focus.x-HOOPS.x, 0, focus.z-HOOPS.z);
+  const dl = awayTmp.length() || 1;
+  awayTmp.multiplyScalar(1/dl);
+  // side vector so the camera never sits dead behind, always a readable angle
+  const side = awayTmp.z >= 0 ? 1 : -1;
+
+  const shooting = B.live;
+  const back = shooting ? 6.2 : 6.0;
+  const up   = shooting ? 3.05 : 2.95;
+  const lat  = shooting ? 1.25 : 1.05;
+
+  camWant.set(
+    focus.x + awayTmp.x*back + side*lat,
+    up,
+    focus.z + awayTmp.z*back + side*lat*0.35
+  );
+  camTarget.lerp(camWant, Math.min(1, dt*(shooting? 3.0 : 4.6)));
+  cam.position.copy(camTarget);
+  if(G.shake > 0.001){
+    cam.position.x += (Math.random()-0.5)*G.shake;
+    cam.position.y += (Math.random()-0.5)*G.shake;
+    cam.position.z += (Math.random()-0.5)*G.shake;
+    G.shake *= Math.pow(0.02, dt);
+  }
+
+  // where to look: ball in flight, otherwise between handler and rim
+  let tx, ty, tz;
+  if(shooting && B.pos.y > 1.6){
+    // track the ball up to the rim
+    const k = THREE.MathUtils.clamp((B.pos.y-1.4)/1.9, 0, 1);
+    tx = THREE.MathUtils.lerp(B.pos.x, HOOPS.x, k*0.7);
+    ty = Math.min(2.0, THREE.MathUtils.lerp(B.pos.y, HOOPS.y, k*0.45));
+    tz = THREE.MathUtils.lerp(B.pos.z, HOOPS.z, k*0.7);
+  } else {
+    tx = focus.x*0.52 + HOOPS.x*0.48;
+    ty = 1.22;
+    tz = focus.z*0.52 + HOOPS.z*0.48;
+  }
+  lookNow.lerp(new THREE.Vector3(tx,ty,tz), Math.min(1, dt*(shooting? 5.5 : 4.0)));
+  cam.lookAt(lookNow);
+
+  // zoom punch
+  const wantFov = shooting ? 50 : 58;
+  fovNow += (wantFov - fovNow)*Math.min(1, dt*3.4);
+  if(Math.abs(cam.fov - fovNow) > 0.01){ cam.fov = fovNow; cam.updateProjectionMatrix(); }
+}
+
+// ---------- net animation
+function netTick(dt){
+  const arr = netGeo.attributes.position.array;
+  let i=0;
+  const t = performance.now()*0.001;
+  for(let k=0;k<NETN;k++){
+    const a = k/NETN*Math.PI*2;
+    const sway = Math.sin(t*2 + k)*0.012;
+    const x1 = HOOPS.x + Math.cos(a)*(RIM_R+0.015), z1 = HOOPS.z + Math.sin(a)*(RIM_R+0.015);
+    const x2 = HOOPS.x + Math.cos(a)*(RIM_R*0.72)+sway, z2 = HOOPS.z + Math.sin(a)*(RIM_R*0.72)+sway;
+    arr[i++]=x1; arr[i++]=RIM_Y; arr[i++]=z1;
+    arr[i++]=x2; arr[i++]=RIM_Y-NETH; arr[i++]=z2;
+    // ring connectors
+    const a2 = (k+1)/NETN*Math.PI*2;
+    arr[i++]=x2; arr[i++]=RIM_Y-NETH; arr[i++]=z2;
+    arr[i++]=HOOPS.x+Math.cos(a2)*(RIM_R*0.72), arr[i++]=RIM_Y-NETH; arr[i++]=HOOPS.z+Math.sin(a2)*(RIM_R*0.72);
+  }
+  netGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- hud text
+const clockEl = document.getElementById('clock'), shotEl = document.getElementById('shotclock');
+let clockAcc = 0;
+function hudTick(dt){
+  clockAcc += dt;
+  if(clockAcc < 0.1) return;
+  clockAcc = 0;
+  const m = Math.floor(G.gameClock/60), s = Math.floor(G.gameClock%60);
+  clockEl.textContent = m+':'+String(s).padStart(2,'0');
+  shotEl.textContent = 'shot clock '+Math.max(0,Math.ceil(G.shotClock));
+  if(G.msgT>0){ G.msgT-=0.1; if(G.msgT<=0) msgEl.classList.remove('show'); }
+
+  const sf = document.getElementById('stamfill');
+  if(sf) sf.style.width = (G.stam*100).toFixed(0)+'%';
+
+  const fd = document.getElementById('feed');
+  if(fd){
+    if(G.feed){
+      G.feed.t -= 0.1;
+      fd.textContent = G.feed.label;
+      fd.style.color = G.feed.col;
+      fd.classList.add('on');
+      if(G.feed.t <= 0){ fd.classList.remove('on'); G.feed = null; }
+    }
+  }
+
+  const st = document.getElementById('streak');
+  if(st){
+    if(G.streakYou >= 2){ st.textContent = 'HOT x'+G.streakYou; st.classList.add('on'); }
+    else if(G.streakAi >= 2){ st.textContent = 'ROOK x'+G.streakAi; st.classList.add('on'); }
+    else st.classList.remove('on');
+  }
+}
+
+// ---------- main loop
+let last = performance.now(), acc=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt = (now-last)/1000; last = now;
+  if(dt>0.1) dt = 0.1;
+  if(G.running){
+    G.gameClock += dt;
+    // input -> movement
+    let mx = input.x, mz = input.y;
+    if(keys['w']||keys['arrowup']) mz = -1;
+    if(keys['s']||keys['arrowdown']) mz = 1;
+    if(keys['a']||keys['arrowleft']) mx = -1;
+    if(keys['d']||keys['arrowright']) mx = 1;
+    const mag = Math.hypot(mx,mz);
+    if(mag>1){ mx/=mag; mz/=mag; }
+    // camera-relative movement: screen up is whatever way the camera faces, like 2k
+    const cf = new THREE.Vector3();
+    cam.getWorldDirection(cf); cf.y = 0;
+    if(cf.lengthSq() < 1e-6) cf.set(0,0,-1); cf.normalize();
+    const cr = new THREE.Vector3(-cf.z, 0, cf.x); // camera right on the ground
+    const wx = cr.x*mx - cf.x*mz;
+    const wz = cr.z*mx - cf.z*mz;
+    movePlayer('you', dt, wx, wz, 1.0);
+    const moving = Math.hypot(Y.vel.x,Y.vel.z) > 0.5;
+    animatePlayer('you', dt, moving);
+
+    if(G.holder==='you'){
+      tickCharge(dt);
+      holdBall('you');
+      // clear check
+      if(distToHoop(Y.pos) > ARC_R) G.cleared = true;
+      G.shotClock -= dt;
+      if(G.shotClock <= 0){ showMsg('SHOT CLOCK', 1.2, '#ff6b5b'); G.holder='ai'; G.shotClock=12; }
+    } else if(G.holder==='ai'){
+      G.shotClock -= dt;
+      if(G.shotClock <= 0){ showMsg('SHOT CLOCK', 1.2, '#ff6b5b'); G.holder='you'; G.shotClock=12; }
+    } else {
+      G.shotClock = 12;
+    }
+
+    aiTick(dt);
+    animatePlayer('ai', dt, Math.hypot(A.vel.x,A.vel.z)>0.5);
+    trySteal(dt);
+    tryCross(dt);
+    ballPhys(dt);
+    pickupCheck();
+    // dead-ball rescue: if it is sitting and nobody is on it, hand it to the closest player
+    if(!G.holder){
+      G.looseT = (G.looseT||0) + dt;
+      const onFloor = !B.live || B.pos.y < BALL_R + 0.05;
+      if(onFloor && G.looseT > 2.2){
+        const dY2 = Math.hypot(B.pos.x-Y.pos.x, B.pos.z-Y.pos.z);
+        const dA2 = Math.hypot(B.pos.x-A.pos.x, B.pos.z-A.pos.z);
+        G.holder = dY2 <= dA2 ? 'you' : 'ai';
+        G.shotClock = 12; G.looseT = 0;
+        showMsg(G.holder==='you' ? 'BALL' : 'ROOK BALL', 0.7, G.holder==='you'?'#ffd166':'#7fb3ff');
+      }
+    } else {
+      G.looseT = 0;
+    }
+    if(G.holder && !B.live) holdBall(G.holder);
+  } else {
+    animatePlayer('you', dt, false);
+    animatePlayer('ai', dt, false);
+  }
+  camTick(dt);
+  netTick(dt);
+  hudTick(dt);
+  renderer.render(scene, cam);
+}
+requestAnimationFrame(frame);
+
+// ---------- resize
+const rotEl = document.getElementById('rot');
+function layout(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h);
+  cam.aspect = w/h;
+  cam.updateProjectionMatrix();
+  // landscape only: portrait gets the turn screen, game keeps running underneath
+  const portrait = h > w;
+  rotEl.classList.toggle('on', portrait);
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1, portrait? 1 : 2));
+}
+addEventListener('resize', layout);
+addEventListener('orientationchange', ()=>setTimeout(layout, 120));
+layout();
+
+// ---------- boot
+document.addEventListener('touchstart', audioBoot, {once:true, passive:true});
+document.addEventListener('pointerdown', audioBoot, {once:true});
+document.getElementById('play').addEventListener('click', ()=>{ audioBoot(); newGame(); });
+document.getElementById('again').addEventListener('click', newGame);
+camTarget.set(0, 2.75, 9);
+cam.position.copy(camTarget);
+cam.lookAt(0,1.2,-3);
+G.scored = false;
+window.HOOPS_GAME = {G,B,P,newGame, shotWindow, shootFrom, score, startJump, ballPhys};
+</script>
+</body>
+</html>
