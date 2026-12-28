@@ -21,10 +21,17 @@
   #you .sc{color:#ffb36b}
   #them .sc{color:#7fb3ff}
   #them{text-align:right}
-  #mid{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);text-align:center;z-index:11;pointer-events:none}
-  #clock{font-size:15px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;background:rgba(8,12,16,.62);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:5px 12px;backdrop-filter:blur(8px)}
-  #shotclock{font-size:10px;letter-spacing:.18em;opacity:.5;margin-top:5px;text-transform:uppercase}
-  #msg{position:fixed;top:30%;left:50%;transform:translateX(-50%);max-width:70%;padding:4px 18px;border-radius:12px;background:rgba(6,10,14,.5);backdrop-filter:blur(6px);text-align:center;z-index:12;pointer-events:none;font-size:26px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .18s}
+  #mid{position:static;transform:none;z-index:11;pointer-events:none;display:flex;align-items:stretch;gap:5px}
+  #clock{font-size:15px;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums;background:rgba(10,14,20,.86);border:1px solid rgba(255,255,255,.10);border-radius:6px;padding:6px 12px;min-width:74px;text-align:center;color:#eef2f8}
+  #shotclock{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;background:#c0271f;color:#fff;border-radius:6px;padding:6px 11px;min-width:44px;text-align:center;box-shadow:0 0 0 1px rgba(0,0,0,.35) inset}
+  /* single top bar so it reads like 2K's broadcast strip */
+  #top{align-items:stretch !important;justify-content:center !important;gap:5px;padding-top:calc(env(safe-area-inset-top) + 6px) !important}
+  #top .team .nm{white-space:nowrap}
+  #top .team{min-width:104px;background:rgba(10,14,20,.86);border-radius:6px;border:1px solid rgba(255,255,255,.10);padding:5px 12px;display:flex;flex-direction:column;justify-content:center}
+  #top .team .nm{font-size:9px;letter-spacing:.2em;opacity:.62}
+  #top .team .sc{font-size:22px;margin-top:0}
+  #attop{display:none}
+  #msg{position:fixed;top:64%;left:50%;transform:translateX(-50%);max-width:70%;padding:4px 18px;border-radius:12px;background:rgba(6,10,14,.5);backdrop-filter:blur(6px);text-align:center;z-index:12;pointer-events:none;font-size:26px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .18s}
   #msg.show{opacity:1}
   #ctl{position:fixed;bottom:0;left:0;right:0;height:230px;z-index:14;pointer-events:none}
   /* the stick lives where the thumb lands, like 2k: big touch zone, ring appears under the finger */
@@ -71,10 +78,10 @@
 <div id="rot"><div class="ph"></div><h2>turn it sideways</h2><p>this is a landscape game</p></div>
 
 <div class="hud" id="top">
-  <div class="team" id="you"><div class="nm">You</div><div class="sc" id="sYou">0</div></div>
-  <div class="team" id="them"><div class="nm">Rook</div><div class="sc" id="sThem">0</div></div>
+  <div class="team" id="you"><div class="nm">YOU</div><div class="sc" id="sYou">0</div></div>
+  <div id="mid"><div id="clock">0:00</div><div id="shotclock">12</div></div>
+  <div class="team" id="them"><div class="nm">ROOK</div><div class="sc" id="sThem">0</div></div>
 </div>
-<div id="mid"><div id="clock">11 - 2</div><div id="shotclock">shot clock 12</div></div>
 <div id="msg"></div>
 
 <div id="meter"><div id="mfill"></div><div id="mzone"></div></div>
@@ -163,12 +170,12 @@ scene.fog = new THREE.Fog(0x05070b, 34, 78);
 const cam = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 200);
 
 // ---------- lights
-const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x1b2130, 0.95);
+const hemi = new THREE.HemisphereLight(0xe4ecf8, 0x2a2f38, 1.05);
 scene.add(hemi);
 // arena fill so nothing ever goes muddy or black when the camera looks up
-scene.add(new THREE.AmbientLight(0x33405c, 0.55));
+scene.add(new THREE.AmbientLight(0x4a5160, 0.85));
 // arena key light, high and slightly behind the hoop so the floor reads like a lit court
-const sun = new THREE.DirectionalLight(0xfff2df, 2.35);
+const sun = new THREE.DirectionalLight(0xfff6ea, 2.0);
 sun.position.set(-8, 18, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
@@ -178,16 +185,16 @@ sun.shadow.bias = -0.0007;
 sun.shadow.radius = 3;
 scene.add(sun);
 // two cool rims from the wings, gives the players an edge
-const rimA = new THREE.SpotLight(0x6fb4ff, 26, 30, 0.7, 0.6, 1.6);
+const rimA = new THREE.SpotLight(0x6fb4ff, 9, 30, 0.8, 0.75, 1.6);
 rimA.position.set(-11, 9, -2); rimA.target.position.set(0,1,-2); scene.add(rimA, rimA.target);
-const rimB = new THREE.SpotLight(0xff8a4a, 22, 30, 0.7, 0.6, 1.6);
+const rimB = new THREE.SpotLight(0xff8a4a, 8, 30, 0.8, 0.75, 1.6);
 rimB.position.set(11, 9, -2); rimB.target.position.set(0,1,-2); scene.add(rimB, rimB.target);
 
 // ---------- court
 function courtTex(){
   const S=1024, c=document.createElement('canvas'); c.width=S; c.height=S*COURT_L/COURT_W;
   const W=c.width, H=c.height, g=c.getContext('2d');
-  g.fillStyle='#8a5a2e'; g.fillRect(0,0,W,H);
+  g.fillStyle='#b07d47'; g.fillRect(0,0,W,H);
   const px = W/COURT_W;
   // plank seams
   const plank = px*0.55;
@@ -208,10 +215,12 @@ function courtTex(){
   grd.addColorStop(0,'rgba(255,240,215,.10)'); grd.addColorStop(.5,'rgba(0,0,0,0)'); grd.addColorStop(1,'rgba(30,16,6,.26)');
   g.fillStyle=grd; g.fillRect(0,0,W,H);
   // painted key + apron, the way a broadcast court looks
-  g.fillStyle='rgba(20,52,120,.55)';
+  g.fillStyle='rgba(38,41,48,.94)';
   g.fillRect(W/2-px*2.45, px*0.4, px*4.9, px*5.8);
-  g.fillStyle='rgba(150,32,40,.38)';
-  g.fillRect(0, 0, W, px*0.4);
+  g.fillStyle='rgba(38,41,48,.72)';
+  g.fillRect(0, 0, W, px*0.30);
+  g.fillStyle='rgba(38,41,48,.72)';
+  g.fillRect(0, H-px*0.30, W, px*0.30);
   g.strokeStyle='rgba(255,250,240,.9)'; g.lineWidth=Math.max(3,px*0.055); g.lineCap='round';
   // boundary
   g.strokeRect(px*0.4, px*0.4, W-px*0.8, H-px*0.8);
@@ -330,8 +339,33 @@ scene.add(out);
     g.position.y = (1.15+t*0.95)/2 + t*0.95;
     scene.add(g);
   }
+  // drill gym, not an arena: plain dark grey walls, a red padded section, no crowd.
+  // walls first so the bowl behind them is never visible
+  const wallMat = new THREE.MeshStandardMaterial({color:0x3a3f47, roughness:0.95, metalness:0.0});
+  const walls = [
+    [34, 7.2, 0, -COURT_L/2-5.2, 0],
+    [34, 7.2, 0,  COURT_L/2+6.4, Math.PI],
+    [24, 7.2, -12.5, -1.0, Math.PI/2],
+    [24, 7.2,  12.5, -1.0, -Math.PI/2]
+  ];
+  for(const [w,h,wx,wz,ry2] of walls){
+    const wl = new THREE.Mesh(new THREE.PlaneGeometry(w,h), wallMat);
+    wl.position.set(wx, h/2, wz);
+    wl.rotation.y = ry2; wl.receiveShadow = true;
+    scene.add(wl);
+  }
+  // red padded strip along the base of the back wall
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(9, 1.15, 0.18),
+    new THREE.MeshStandardMaterial({color:0x8f2b26, roughness:0.85, metalness:0.0}));
+  pad.position.set(0, 0.62, -COURT_L/2-5.05); scene.add(pad);
+  // dark wall fixtures
+  for(const fx of [-6.4, 6.4]){
+    const fxM = new THREE.Mesh(new THREE.BoxGeometry(1.15,1.5,0.1),
+      new THREE.MeshStandardMaterial({color:0x22262c, roughness:0.7}));
+    fxM.position.set(fx, 4.4, -COURT_L/2-5.0); scene.add(fxM);
+  }
   // crowd: one instanced mesh, zero per-frame cost
-  const N = 900;
+  const N = 0;
   const body = new THREE.BoxGeometry(0.34,0.5,0.3);
   const crowdMat = new THREE.MeshStandardMaterial({color:0x30384a, roughness:0.95, metalness:0});
   const inst = new THREE.InstancedMesh(body, crowdMat, N);
@@ -406,26 +440,31 @@ scene.add(out);
 
 // ---------- hoop
 const steel = new THREE.MeshStandardMaterial({color:0x3b4250, roughness:0.42, metalness:0.85});
-const boardMat = new THREE.MeshStandardMaterial({color:0xdfe8f2, roughness:0.14, metalness:0.02, transparent:true, opacity:0.42});
-const rimMat = new THREE.MeshStandardMaterial({color:0xff5a1f, roughness:0.36, metalness:0.8, emissive:0xff3d00, emissiveIntensity:0.24});
+const boardMat = new THREE.MeshStandardMaterial({color:0xf4f7fb, roughness:0.1, metalness:0.0, transparent:true, opacity:0.9, envMapIntensity:1.4});
+const rimMat = new THREE.MeshStandardMaterial({color:0xe23b12, roughness:0.34, metalness:0.75, emissive:0xd42a00, emissiveIntensity:0.34});
 const hoopG = new THREE.Group();
 const bz = HOOPS.z - 0.36;
-const backboard = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 0.05), boardMat);
+const backboard = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.12, 0.06), boardMat);
 backboard.position.set(0, RIM_Y + 0.30, bz);
 backboard.castShadow = true; hoopG.add(backboard);
 const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11, RIM_Y+1.1, 12), steel);
 pole.position.set(0, (RIM_Y+1.1)/2, bz-0.55); pole.castShadow=true; hoopG.add(pole);
 const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.55), steel);
 arm.position.set(0, RIM_Y+0.62, bz-0.28); hoopG.add(arm);
-const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R+0.02, 0.019, 8, 26), rimMat);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R+0.03, 0.028, 10, 30), rimMat);
 rim.rotation.x = Math.PI/2; rim.position.copy(HOOPS); hoopG.add(rim);
 const netPts = [];
 const netGeo = new THREE.BufferGeometry();
 const NETN = 12, NETH = 0.42;
 const netPos = new Float32Array(NETN*2*3*2);
 netGeo.setAttribute('position', new THREE.BufferAttribute(netPos,3));
-const net = new THREE.LineSegments(netGeo, new THREE.LineBasicMaterial({color:0xdde6f0, transparent:true, opacity:0.5}));
+const net = new THREE.LineSegments(netGeo, new THREE.LineBasicMaterial({color:0xf2f7ff, transparent:true, opacity:0.85}));
 hoopG.add(net);
+// bracket plate from the board to the rim, so the ring never reads unattached
+const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.09, 0.30), steel);
+bracket.position.set(0, RIM_Y+0.02, HOOPS.z - 0.13); hoopG.add(bracket);
+const boardArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.14), steel);
+boardArm.position.set(0, RIM_Y+0.02, HOOPS.z - 0.30); hoopG.add(boardArm);
 scene.add(hoopG);
 
 // ---------- ball
@@ -1336,16 +1375,16 @@ function camTick(dt){
   const side = awayTmp.z >= 0 ? 1 : -1;
 
   const shooting = B.live;
-  const back = shooting ? 4.9 : 4.6;
-  const up   = shooting ? 2.5 : 2.4;
-  const lat  = shooting ? 0.95 : 0.78;
+  const back = shooting ? 4.4 : 4.2;
+  const up   = shooting ? 3.0 : 2.9;
+  const lat  = shooting ? 1.15 : 1.05;
 
   camWant.set(
     focus.x + awayTmp.x*back + side*lat,
     up,
     focus.z + awayTmp.z*back + side*lat*0.35
   );
-  camTarget.lerp(camWant, Math.min(1, dt*(shooting? 3.0 : 4.6)));
+  camTarget.lerp(camWant, Math.min(1, dt*(shooting? 2.4 : 3.2)));
   cam.position.copy(camTarget);
   if(G.shake > 0.001){
     cam.position.x += (Math.random()-0.5)*G.shake;
@@ -1405,7 +1444,7 @@ function hudTick(dt){
   clockAcc = 0;
   const m = Math.floor(G.gameClock/60), s = Math.floor(G.gameClock%60);
   clockEl.textContent = m+':'+String(s).padStart(2,'0');
-  shotEl.textContent = 'shot clock '+Math.max(0,Math.ceil(G.shotClock));
+  shotEl.textContent = String(Math.max(0,Math.ceil(G.shotClock)));
   if(G.msgT>0){ G.msgT-=0.1; if(G.msgT<=0) msgEl.classList.remove('show'); }
 
   const sf = document.getElementById('stamfill');
@@ -1547,7 +1586,7 @@ document.addEventListener('touchstart', audioBoot, {once:true, passive:true});
 document.addEventListener('pointerdown', audioBoot, {once:true});
 document.getElementById('play').addEventListener('click', ()=>{ audioBoot(); newGame(); });
 document.getElementById('again').addEventListener('click', newGame);
-camTarget.set(0, 2.75, 9);
+camTarget.set(1.0, 2.9, 6.4);
 cam.position.copy(camTarget);
 cam.lookAt(0,1.2,-3);
 G.scored = false;
