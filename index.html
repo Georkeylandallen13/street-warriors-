@@ -580,15 +580,20 @@ function makePlayer(col, accent, number, opt){
     upper.position.y = -0.13; upper.castShadow=true; g.add(upper);
     const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.056,10,8), skin);
     elbow.position.y = -0.25; g.add(elbow);
+    // forearm hangs off an elbow pivot so the arm can actually bend
+    const foreG = new THREE.Group();
+    foreG.position.y = -0.25;
     const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.05,0.19,4,10), skin);
-    fore.position.y = -0.37; fore.castShadow=true; g.add(fore);
+    fore.position.y = -0.12; fore.castShadow=true; foreG.add(fore);
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052,0.011,5,12), trim);
-    cuff.rotation.x = Math.PI/2; cuff.position.y = -0.29; g.add(cuff);
+    cuff.rotation.x = Math.PI/2; cuff.position.y = -0.04; foreG.add(cuff);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8), skin);
-    hand.scale.set(1,1.15,0.75); hand.position.y = -0.49; g.add(hand);
+    hand.scale.set(1,1.15,0.75); hand.position.y = -0.24; foreG.add(hand);
+    g.add(foreG);
     g.position.set(side*0.275, 1.4, 0);
     g.rotation.z = -side*0.06;
     body.add(g);
+    g.userData.fore = foreG;
     return g;
   }
   const armL = arm(-1), armR = arm(1);
@@ -600,22 +605,29 @@ function makePlayer(col, accent, number, opt){
     thigh.position.y = -0.16; thigh.castShadow=true; g.add(thigh);
     const knee = new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8), skin);
     knee.position.y = -0.31; g.add(knee);
+    // shin hangs off a knee pivot: knees bend, feet plant
+    const shinG = new THREE.Group();
+    shinG.position.y = -0.31;
     const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.064,0.26,4,10), skin);
-    shin.position.y = -0.46; shin.castShadow=true; g.add(shin);
+    shin.position.y = -0.15; shin.castShadow=true; shinG.add(shin);
     const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.066,0.062,0.13,12), trim);
-    sock.position.y = -0.585; g.add(sock);
+    sock.position.y = -0.275; shinG.add(sock);
     const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.058,0.16,6,12), shoeCol);
     shoe.rotation.x = Math.PI/2; shoe.scale.set(1.15,1,1);
-    shoe.position.set(0,-0.665,0.055); shoe.castShadow=true; g.add(shoe);
+    shoe.position.set(0,-0.355,0.055); shoe.castShadow=true; shinG.add(shoe);
     const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.135,0.028,0.30), sole);
-    s2.position.set(0,-0.705,0.055); g.add(s2);
+    s2.position.set(0,-0.395,0.055); shinG.add(s2);
+    g.add(shinG);
     g.position.set(side*0.105, 0.9, 0);
     body.add(g);
+    g.userData.shin = shinG;
     return g;
   }
   const legL = leg(-1), legR = leg(1);
 
-  root.userData = {armL, armR, legL, legR, torso, body, head, hair, delts};
+  root.userData = {armL, armR, legL, legR, torso, body, head, hair, delts,
+    shinL: legL.userData.shin, shinR: legR.userData.shin,
+    foreL: armL.userData.fore, foreR: armR.userData.fore};
   scene.add(root);
   return root;
 }
@@ -1123,94 +1135,183 @@ function movePlayer(who, dt, mx, mz, speedMul){
 function animatePlayer(who, dt, moving){
   const g = who==='you'?you:ai;
   const p = P[who];
+  const u = g.userData;
   g.position.set(p.pos.x, 0, p.pos.z);
   g.rotation.y = p.facing;
-  const u = g.userData;
-  const ph = performance.now()*0.006;
-  const amp = moving? 0.42 : 0.07;
 
-  // jump arc lives on the inner body group
+  // ---- jump arc, plus a landing compression so the knees absorb the drop
+  const wasAir = p.jump > 0.001;
   if(p.jumpV !== 0 || p.jump > 0){
     p.jumpV += GRAV*dt*0.62;
     p.jump += p.jumpV*dt;
     if(p.jump <= 0){ p.jump = 0; p.jumpV = 0; }
   }
-  u.body.position.y = p.jump;
+  if(wasAir && p.jump <= 0.001) p.land = 1;
+  p.land = Math.max(0, (p.land||0) - dt*3.4);
 
-  // running cycle, faster stride when the legs are actually working
-  u.legL.rotation.x = Math.sin(ph)*amp;
-  u.legR.rotation.x = -Math.sin(ph)*amp;
-  u.armL.rotation.x = -Math.sin(ph)*amp*0.85;
-  u.armR.rotation.x = Math.sin(ph)*amp*0.85;
+  // ---- stride advances with real distance travelled, not with the clock,
+  // so feet never skate when speed changes
+  const spd = Math.hypot(p.vel.x, p.vel.z);
+  p.gait = (p.gait||0) + spd*dt*(Math.PI*2/1.5);
+  const gp = p.gait;
+  const strideK = THREE.MathUtils.clamp(spd/4.2, 0, 1);
+  const airK = THREE.MathUtils.clamp(p.jump/0.55, 0, 1);
+  const landK = p.land;
+  const onDef = G.holder !== who;
+  const idle = performance.now()*0.001;
 
-  // shot pose: both arms up, body extends
-  if(p.shotPose > 0){
-    p.shotPose = Math.max(0, p.shotPose - dt*2.6);
-    const k = Math.min(1, p.shotPose);
-    u.armL.rotation.x = -2.45*k;
-    u.armR.rotation.x = -2.6*k;
-    u.legL.rotation.x *= (1-k);
-    u.legR.rotation.x *= (1-k);
-    u.torso.rotation.x = -0.16*k;
-  } else {
-    u.torso.rotation.x = 0;
+  // ---- base running cycle. thigh swings, shin folds under on the recovery,
+  // arms counter-swing with bent elbows, torso counter-rotates against the hips
+  let thighL = Math.sin(gp)*0.92*strideK;
+  let thighR = Math.sin(gp+Math.PI)*0.92*strideK;
+  let kneeL  = Math.max(0, Math.sin(gp+2.1))*1.45*strideK;
+  let kneeR  = Math.max(0, Math.sin(gp+Math.PI+2.1))*1.45*strideK;
+  let shL = -Math.sin(gp)*0.95*strideK;
+  let shR =  Math.sin(gp)*0.95*strideK;
+  let elbL = 0.22 + strideK*0.5 + Math.max(0, Math.sin(gp))*0.45*strideK;
+  let elbR = 0.22 + strideK*0.5 + Math.max(0, -Math.sin(gp))*0.45*strideK;
+  let abL = 0.12, abR = -0.12;
+  let torsoX = -0.06 - 0.10*strideK;
+  let torsoY = -Math.sin(gp)*0.12*strideK;
+  let torsoZ = 0;
+  let hipY = -0.02 - 0.045*strideK*Math.abs(Math.sin(gp)) - landK*0.13;
+  let headY = 0, headX = 0.04;
+
+  // idle breathing when nothing is happening, so he is never a statue
+  if(strideK < 0.05 && p.jump < 0.01){
+    const br = Math.sin(idle*1.7);
+    hipY = -0.015 + br*0.012;
+    shL += br*0.02; shR -= br*0.02;
+    torsoX = -0.05 + br*0.012;
+    kneeL = 0.10; kneeR = 0.10;
   }
 
-  // celebrate on a make: arms out, small hop
+  // ---- defence: wide low stance, weight rocking side to side, hands up and out
+  if(onDef && airK < 0.2){
+    const rock = Math.sin(idle*1.9);
+    thighL = -0.30 + rock*0.10;
+    thighR =  0.30 - rock*0.10;
+    kneeL = 0.62 + rock*0.10; kneeR = 0.62 - rock*0.10;
+    shL = -0.42; shR = -0.42;
+    elbL = 1.05; elbR = 1.05;
+    abL = 0.72; abR = -0.72;
+    torsoX = -0.20; torsoY = rock*0.05;
+    hipY = -0.12 + rock*0.012;
+    headX = 0.02;
+  }
+
+  // ---- dribbling: the ball hand mirrors the ball, low hand on a low bounce
+  if(G.holder === who && !B.live && airK < 0.2){
+    const by = THREE.MathUtils.clamp((B.pos.y-0.12)/1.35, 0, 1);
+    shR = -0.10 - by*0.85;
+    elbR = 0.30 + by*0.55;
+    shL = -0.28 - by*0.10; elbL = 0.55;
+    torsoZ = -0.04 + by*0.05;
+    headX = 0.10 + (1-by)*0.10;
+    hipY = -0.06 - (1-by)*0.05;
+    if(strideK < 0.15){ kneeL = 0.20; kneeR = 0.20; }
+  }
+
+  // ---- shot: dip, drive up, release with the wrist snapping over, then hold
+  if(p.shotPose > 0){
+    p.shotPose = Math.max(0, p.shotPose - dt*2.1);
+    const k = Math.min(1, p.shotPose*1.25);
+    const flick = Math.sin(Math.min(1, p.shotPose)*Math.PI);
+    shL = -1.35 - 1.05*k; shR = -1.45 - 1.10*k;
+    elbL = 1.35 - 1.10*k; elbR = 1.45 - 1.15*k;
+    abL = 0.10; abR = -0.10;
+    thighL = -0.16*k; thighR = -0.12*k;
+    kneeL = 0.16 + 0.18*flick; kneeR = 0.16 + 0.18*flick;
+    torsoX = -0.10 - 0.10*k;
+    torsoY = 0.06*k;
+    hipY = 0.03*k;
+    headX = -0.14*k;
+  }
+
+  // ---- crossover: shoulders drop and the ball arm sweeps across the chest
+  if(p.crossA > 0){
+    p.crossA = Math.max(0, p.crossA - dt*3.0);
+    const k = p.crossA;
+    const sw = Math.sin(k*Math.PI);
+    torsoY = sw*0.55;
+    shR = -0.55*sw; elbR = 1.15*sw;
+    abR = -0.55*sw; abL = 0.75*sw;
+    thighL = -0.24*sw; thighR = 0.26*sw;
+    hipY = -0.09*sw;
+    headY = -sw*0.15;
+  }
+
+  // ---- pump fake: ball snaps up, body sells the shot, then drops back
+  if(p.fake > 0){
+    p.fake = Math.max(0, p.fake - dt*3.2);
+    const k = Math.sin(p.fake*Math.PI);
+    shR = -1.55*k; shL = -1.20*k;
+    elbR = 1.10*k; elbL = 0.95*k;
+    torsoX = -0.16*k;
+    thighL = -0.10*k; thighR = -0.10*k;
+    hipY = 0.06*k;
+    headX = -0.12*k;
+  }
+
+  // ---- celebration: arms overhead, bouncing on the toes
   if(p.celeb > 0){
     p.celeb = Math.max(0, p.celeb - dt);
-    u.armL.rotation.z = Math.sin(p.celeb*22)*0.5 - 0.35;
-    u.armR.rotation.z = -Math.sin(p.celeb*22)*0.5 + 0.35;
-    u.body.position.y = p.jump + Math.abs(Math.sin(p.celeb*16))*0.12;
-  } else {
-    u.armL.rotation.z = 0; u.armR.rotation.z = 0;
+    const pump = Math.sin(p.celeb*15);
+    shL = -2.55 - pump*0.18; shR = -2.55 + pump*0.18;
+    elbL = 0.30; elbR = 0.30;
+    abL = 0.35; abR = -0.35;
+    thighL = -0.05; thighR = -0.05;
+    kneeL = 0.18; kneeR = 0.18;
+    hipY = Math.abs(Math.sin(p.celeb*13))*0.10;
+    headX = -0.16;
   }
 
-  // weight lean: the body tips into the direction he is actually travelling
-  const spd = Math.hypot(p.vel.x, p.vel.z);
-  const leanK = Math.min(1, spd/4.4);
-  const fwdDot = (p.vel.x*Math.sin(p.facing) + p.vel.z*Math.cos(p.facing)) / (spd||1);
-  const sideDot = (p.vel.x*Math.cos(p.facing) - p.vel.z*Math.sin(p.facing)) / (spd||1);
-  u.torso.rotation.x = THREE.MathUtils.lerp(u.torso.rotation.x, -0.1*leanK*fwdDot, 0.25);
-  u.torso.rotation.z = THREE.MathUtils.lerp(u.torso.rotation.z, -0.12*leanK*sideDot, 0.25);
-
-  // defence: low stance, arms wide, feet shuffling instead of running
-  const onDef = G.holder !== who;
-  if(onDef && p.jump < 0.01){
-    u.body.position.y = -0.055 + Math.sin(ph*1.4)*0.01;
-    u.legL.rotation.x = -0.34 + Math.sin(ph*1.4)*(moving?0.2:0.03);
-    u.legR.rotation.x =  0.34 - Math.sin(ph*1.4)*(moving?0.2:0.03);
-    u.armL.rotation.z = 0.62; u.armR.rotation.z = -0.62;
-    u.armL.rotation.x = -0.35; u.armR.rotation.x = -0.35;
-    u.torso.rotation.x = -0.16;
-  } else if(p.jump < 0.01){
-    u.armL.rotation.z *= 0.8; u.armR.rotation.z *= 0.8;
+  // ---- travelling lean, tipping into the direction he is actually moving
+  if(spd > 0.2){
+    const fwdDot  = (p.vel.x*Math.sin(p.facing) + p.vel.z*Math.cos(p.facing)) / spd;
+    const sideDot = (p.vel.x*Math.cos(p.facing) - p.vel.z*Math.sin(p.facing)) / spd;
+    torsoX += -0.10*strideK*fwdDot;
+    torsoZ += -0.12*strideK*sideDot;
   }
 
-  // crossover: shoulders drop, ball arm sweeps across the body
-  if(p.crossA > 0){
-    p.crossA = Math.max(0, p.crossA - dt*3.2);
-    const k = p.crossA;
-    u.armR.rotation.z = -0.9*k;
-    u.armL.rotation.z =  0.55*k;
-    u.torso.rotation.y = Math.sin(k*Math.PI)*0.42;
-    u.legL.rotation.x = -0.22*k; u.legR.rotation.x = 0.26*k;
-  } else {
-    u.torso.rotation.y = THREE.MathUtils.lerp(u.torso.rotation.y, 0, 0.2);
+  // ---- in the air: legs tuck, arms come up for balance
+  if(airK > 0.02){
+    thighL = THREE.MathUtils.lerp(thighL, -0.55, airK);
+    thighR = THREE.MathUtils.lerp(thighR, -0.35, airK);
+    kneeL  = THREE.MathUtils.lerp(kneeL, 1.15, airK);
+    kneeR  = THREE.MathUtils.lerp(kneeR, 0.85, airK);
+    shL = THREE.MathUtils.lerp(shL, -0.95, airK);
+    shR = THREE.MathUtils.lerp(shR, -0.75, airK);
   }
 
-  // pump fake: ball comes up fast and comes straight back down
-  if(p.fake > 0){
-    p.fake = Math.max(0, p.fake - dt*3.4);
-    const k = Math.sin(p.fake*Math.PI);
-    u.armR.rotation.x = -1.2 - 1.5*k;
-    u.armL.rotation.x = -1.0 - 1.3*k;
-    u.body.position.y = p.jump + k*0.06;
+  // ---- head: keeps level and looks at the ball when it is near him
+  _toBall.subVectors(B.pos, g.position);
+  const toBall = _toBall;
+  const bd = toBall.length();
+  if(bd < 4){
+    headY = THREE.MathUtils.clamp(Math.atan2(toBall.x, toBall.z) - p.facing, -0.5, 0.5)*0.55;
+    headX = 0.28;
   }
 
-  // bob
-  u.torso.position.y = 1.19 + (moving? Math.abs(Math.sin(ph))*0.032 : Math.sin(ph*0.4)*0.012);
+  // ---- blend everything, so no pose ever snaps between frames
+  const k = Math.min(1, dt*13);
+  const easeX = (n,v)=>{ n.rotation.x += (v - n.rotation.x)*k; };
+  const easeY = (n,v)=>{ n.rotation.y += (v - n.rotation.y)*k; };
+  const easeZ = (n,v)=>{ n.rotation.z += (v - n.rotation.z)*k; };
+
+  easeX(u.legL, thighL);  easeX(u.legR, thighR);
+  easeX(u.shinL, -kneeL); easeX(u.shinR, -kneeR);
+  easeX(u.armL, shL);     easeX(u.armR, shR);
+  easeX(u.foreL, -elbL);  easeX(u.foreR, -elbR);
+  easeZ(u.armL, abL);     easeZ(u.armR, abR);
+  easeX(u.torso, torsoX); easeY(u.torso, torsoY); easeZ(u.torso, torsoZ);
+  easeY(u.head, headY);   easeX(u.head, headX);
+
+  u.body.position.y = p.jump + hipY;
+  // hips ride the stride, shoulders stay quiet, the way a real running gait works
+  u.torso.position.y = 1.19 + Math.abs(Math.sin(gp))*0.022*strideK;
 }
+
 function holdBall(who){
   const p = P[who], g = who==='you'?you:ai;
   const f = p.facing;
@@ -1360,6 +1461,7 @@ function tryCross(dt){
 
 // ---------- camera
 const camTarget = new THREE.Vector3();
+const _toBall = new THREE.Vector3();
 const lookNow = new THREE.Vector3(0, 1.15, -3);
 const camWant = new THREE.Vector3();
 const awayTmp = new THREE.Vector3();
@@ -1590,7 +1692,7 @@ camTarget.set(1.0, 2.9, 6.4);
 cam.position.copy(camTarget);
 cam.lookAt(0,1.2,-3);
 G.scored = false;
-window.HOOPS_GAME = {G,B,P,newGame, shotWindow, shootFrom, score, startJump, ballPhys, input, stickStart, stickMove, stickEnd, stickHome, tryCross};
+window.HOOPS_GAME = {G,B,P,newGame, shotWindow, shootFrom, score, startJump, ballPhys, input, stickStart, stickMove, stickEnd, stickHome, tryCross, you, ai, scene};
 </script>
 </body>
 </html>
