@@ -1200,16 +1200,30 @@ function animatePlayer(who, dt, moving){
     headX = 0.02;
   }
 
-  // ---- dribbling: the ball hand mirrors the ball, low hand on a low bounce
+  // ---- dribbling: the ball hand pumps with the bounce, the rest of him keeps
+  // running. freezing the whole upper body here is what made him look stiff.
   if(G.holder === who && !B.live && airK < 0.2){
-    const by = THREE.MathUtils.clamp((B.pos.y-0.12)/1.35, 0, 1);
-    shR = -0.10 - by*0.85;
-    elbR = 0.30 + by*0.55;
-    shL = -0.28 - by*0.10; elbL = 0.55;
-    torsoZ = -0.04 + by*0.05;
-    headX = 0.10 + (1-by)*0.10;
-    hipY = -0.06 - (1-by)*0.05;
-    if(strideK < 0.15){ kneeL = 0.20; kneeR = 0.20; }
+    const by = THREE.MathUtils.clamp((B.pos.y-0.12)/1.35, 0, 1);   // 1 = ball up, 0 = on floor
+    const push = 1 - by;                                            // hand drives down on the bounce
+    shR = -0.18 - by*0.95 - push*0.10;
+    elbR = 0.34 + by*0.62;
+    torsoZ -= -0.05 + by*0.07;          // dips toward the ball hand
+    torsoY += push*0.10;
+    headX = 0.12 + push*0.12;           // eyes follow the ball down
+    hipY -= 0.03 + push*0.055;          // knees give with the bounce
+    if(strideK < 0.15){
+      kneeL = 0.20 + push*0.16; kneeR = 0.20 + push*0.16;
+      shL = -0.30 - by*0.06;
+      elbL = 0.52;
+      if(push > 0.45){                                   // off arm shields the ball
+        shL = -0.55; elbL = 1.05; abL = 0.55;
+      }
+    } else {
+      // running with it: off arm still counter-swings, ball arm rides on top of its own swing
+      shL = shL * 1.15; elbL = elbL + 0.30;
+      shR = shR * 0.55 - push*0.35;
+      abR -= 0.18;
+    }
   }
 
   // ---- shot: dip, drive up, release with the wrist snapping over, then hold
@@ -1307,6 +1321,10 @@ function animatePlayer(who, dt, moving){
   easeX(u.torso, torsoX); easeY(u.torso, torsoY); easeZ(u.torso, torsoZ);
   easeY(u.head, headY);   easeX(u.head, headX);
 
+  // pelvis leads, shoulders lag: the counter-rotation is the bit the eye reads as running
+  const swing = Math.sin(gp)*strideK;
+  u.body.rotation.y = swing*0.16;
+  u.delts.rotation.y = -swing*0.24;
   u.body.position.y = p.jump + hipY;
   // hips ride the stride, shoulders stay quiet, the way a real running gait works
   u.torso.position.y = 1.19 + Math.abs(Math.sin(gp))*0.022*strideK;
