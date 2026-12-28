@@ -24,11 +24,14 @@
   #mid{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);text-align:center;z-index:11;pointer-events:none}
   #clock{font-size:15px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;background:rgba(8,12,16,.62);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:5px 12px;backdrop-filter:blur(8px)}
   #shotclock{font-size:10px;letter-spacing:.18em;opacity:.5;margin-top:5px;text-transform:uppercase}
-  #msg{position:fixed;top:38%;left:0;right:0;text-align:center;z-index:12;pointer-events:none;font-size:30px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .18s}
+  #msg{position:fixed;top:30%;left:50%;transform:translateX(-50%);max-width:70%;padding:4px 18px;border-radius:12px;background:rgba(6,10,14,.5);backdrop-filter:blur(6px);text-align:center;z-index:12;pointer-events:none;font-size:26px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .18s}
   #msg.show{opacity:1}
   #ctl{position:fixed;bottom:0;left:0;right:0;height:230px;z-index:14;pointer-events:none}
-  #stick{position:absolute;left:26px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:152px;height:152px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.13);pointer-events:auto}
-  #knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3)}
+  /* the stick lives where the thumb lands, like 2k: big touch zone, ring appears under the finger */
+  #stickzone{position:fixed;left:0;bottom:0;width:54%;height:78%;z-index:13;pointer-events:auto;touch-action:none}
+  #stick{position:fixed;left:26px;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:14;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.11);pointer-events:none;opacity:.5;transition:opacity .12s}
+  #stick.live{opacity:1;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.11),rgba(255,255,255,.03));border-color:rgba(255,255,255,.24)}
+  #knob{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.34),rgba(255,255,255,.16));border:1px solid rgba(255,255,255,.38)}
   #btnS{position:absolute;right:24px;bottom:calc(env(safe-area-inset-bottom) + 74px);width:104px;height:104px;border-radius:50%;background:rgba(255,140,60,.18);border:1px solid rgba(255,160,90,.5);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:.14em;font-weight:800;color:#ffb98a}
   #btnS.down{background:rgba(255,140,60,.45)}
   #btnX{position:absolute;right:146px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:82px;height:82px;border-radius:50%;background:rgba(80,140,255,.14);border:1px solid rgba(120,170,255,.42);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:10px;letter-spacing:.12em;font-weight:800;color:#9dc2ff}
@@ -51,7 +54,7 @@
   #end button{margin-top:28px;padding:15px 40px;border-radius:36px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
   #feed{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 300px);font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .1s;z-index:16;text-shadow:0 2px 10px rgba(0,0,0,.8)}
   #feed.on{opacity:1}
-  #stamwrap{position:fixed;left:26px;bottom:calc(env(safe-area-inset-bottom) + 186px);width:152px;height:6px;border-radius:4px;background:rgba(8,12,16,.7);border:1px solid rgba(255,255,255,.14);overflow:hidden;z-index:15}
+  #stamwrap{position:fixed;left:29px;bottom:calc(env(safe-area-inset-bottom) + 10px);width:144px;height:6px;border-radius:4px;background:rgba(8,12,16,.7);border:1px solid rgba(255,255,255,.14);overflow:hidden;z-index:15}
   #stamfill{height:100%;width:100%;background:linear-gradient(90deg,#55e58a,#ffd166);transition:width .1s}
   #streak{position:fixed;right:24px;top:calc(env(safe-area-inset-top) + 74px);font-size:11px;font-weight:900;letter-spacing:.16em;padding:6px 12px;border-radius:20px;background:rgba(255,150,60,.18);border:1px solid rgba(255,160,90,.45);color:#ffb36b;opacity:0;transition:opacity .15s;z-index:15}
   #streak.on{opacity:1}
@@ -80,6 +83,7 @@
 <div id="streak"></div>
 
 <div id="ctl">
+  <div id="stickzone"></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="btnK">CROSS</div>
   <div id="btnX">STEAL</div>
@@ -448,41 +452,67 @@ addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=0;
 
 // stick
 const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
+const zoneEl = document.getElementById('stickzone');
 let stickId = null, stickO = {x:0,y:0};
+const STICK_R = 58;
+function stickHome(){
+  // idle ring parks bottom left as a hint until a thumb shows up
+  const w = innerWidth, h = innerHeight;
+  const x = 26 + 75, y = h - (75 + 26) - 0;
+  stickEl.style.left = (x-75)+'px';
+  stickEl.style.top = (y-75)+'px';
+  stickEl.style.bottom = 'auto';
+  stickEl.classList.remove('live');
+  knobEl.style.transform = 'translate(0,0)';
+  stickO = {x, y};
+}
 function stickStart(e){
-  const t = e.changedTouches ? e.changedTouches[0] : e;
-  stickId = t.identifier ?? 'm';
-  const r = stickEl.getBoundingClientRect();
-  stickO = {x:r.left+r.width/2, y:r.top+r.height/2};
-  stickMove(e);
+  stickId = (e.pointerId !== undefined) ? e.pointerId : 'm';
+  try{ zoneEl.setPointerCapture(stickId); }catch(_){}
+  const x = THREE.MathUtils.clamp(e.clientX, 84, innerWidth*0.52);
+  const y = THREE.MathUtils.clamp(e.clientY, 96, innerHeight-88);
+  stickO = {x, y};
+  stickEl.style.left = (x-75)+'px';
+  stickEl.style.top  = (y-75)+'px';
+  stickEl.style.bottom = 'auto';
+  stickEl.classList.add('live');
+  stickRead(e.clientX, e.clientY);
+}
+function stickRead(cx, cy){
+  const dx = cx-stickO.x, dy = cy-stickO.y;
+  const m = Math.hypot(dx,dy), R = STICK_R;
+  // direction from the raw delta, magnitude from a deadzone + curve.
+  // this used to divide by the distance twice, so a hard push moved you *slower*
+  // than a light one and past the ring you went nowhere. that was the stick feeling wrong.
+  const raw = Math.min(1, Math.max(0, (m-6)/(R-6)));
+  const nm = Math.pow(raw, 0.82);
+  const vis = m > R ? R/m : 1;
+  knobEl.style.transform = `translate(${(dx*vis).toFixed(1)}px,${(dy*vis).toFixed(1)}px)`;
+  if(m < 0.001){ input.x = 0; input.y = 0; return; }
+  input.x = (dx/m)*nm;
+  input.y = (dy/m)*nm;
 }
 function stickMove(e){
   if(stickId===null) return;
-  let t = null;
-  if(e.changedTouches){ for(const c of e.changedTouches) if(c.identifier===stickId) t=c; }
-  else t = e;
-  if(!t) return;
-  let dx = t.clientX-stickO.x, dy = t.clientY-stickO.y;
-  const m = Math.hypot(dx,dy), R = 52;
-  if(m>R){ dx = dx/m*R; dy = dy/m*R; }
-  knobEl.style.transform = `translate(${dx}px,${dy}px)`;
-  // gentle deadzone so tiny thumb jitters dont walk the player
-  const nm = Math.min(1, Math.max(0, (m-6)/ (R-6)));
-  const inv = m>0.001 ? nm/m : 0;
-  input.x = dx*inv/R; input.y = dy*inv/R;
+  if(e.pointerId !== undefined && e.pointerId !== stickId) return;
+  stickRead(e.clientX, e.clientY);
 }
 function stickEnd(e){
   if(stickId===null) return;
-  let hit = !e.changedTouches;
-  if(e.changedTouches) for(const c of e.changedTouches) if(c.identifier===stickId) hit=true;
-  if(!hit) return;
-  stickId=null; input.x=0; input.y=0; knobEl.style.transform='translate(0,0)';
+  if(e.pointerId !== undefined && e.pointerId !== stickId) return;
+  stickId=null; input.x=0; input.y=0;
+  stickHome();
 }
-stickEl.addEventListener('touchstart', e=>{e.preventDefault();stickStart(e)},{passive:false});
-stickEl.addEventListener('touchmove', e=>{e.preventDefault();stickMove(e)},{passive:false});
-stickEl.addEventListener('touchend', e=>{e.preventDefault();stickEnd(e)},{passive:false});
-stickEl.addEventListener('touchcancel', e=>{e.preventDefault();stickEnd(e)},{passive:false});
-
+zoneEl.addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  if(stickId===null) stickStart(e);
+},{passive:false});
+zoneEl.addEventListener('pointermove', e=>{
+  if(stickId!==null){ e.preventDefault(); stickMove(e); }
+},{passive:false});
+zoneEl.addEventListener('pointerup', e=>{ e.preventDefault(); stickEnd(e); },{passive:false});
+zoneEl.addEventListener('pointercancel', e=>{ stickEnd(e); });
+window.addEventListener('pointerup', e=>{ if(stickId!==null) stickEnd(e); });
 function holdBtn(id, down, up){
   const el = document.getElementById(id);
   el.addEventListener('touchstart', e=>{e.preventDefault(); el.classList.add('down'); down();},{passive:false});
@@ -666,7 +696,7 @@ function shootFrom(who, charge, tag){
   G.shotValue = dist > ARC_R ? 3 : 2;
   G.shotClock = 12;
   G.charging = false; meterEl.classList.remove('on'); G.charge=0;
-  G.dbg = {make, blocked, chance:+chance.toFixed(2), q:+q.toFixed(2), T:+T.toFixed(2), aimX:+aim.x.toFixed(3), aimZ:+aim.z.toFixed(3), dist:+dist.toFixed(2)};
+  G.dbg = {make, blocked, chance:+chance.toFixed(2)};
   // shot pose on the shooter
   who.shotPose = 1;
   startJump(tag==='you' ? 'you' : 'ai');
@@ -835,10 +865,12 @@ function movePlayer(who, dt, mx, mz, speedMul){
     stamMul = sprinting ? 1.12 : 1;
     G.stamA = THREE.MathUtils.clamp(G.stamA + (sprinting? -dt*0.18 : dt*0.15), 0, 1);
   }
-  const spd = 4.9 * (speedMul||1) * stamMul * (p.jump>0.05? 0.55 : 1);
+  const spd = 5.15 * (speedMul||1) * stamMul * (p.jump>0.05? 0.55 : 1);
   const ax = mx*spd, az = mz*spd;
-  p.vel.x += (ax - p.vel.x)*Math.min(1, dt*11);
-  p.vel.z += (az - p.vel.z)*Math.min(1, dt*11);
+  // quicker to full speed and quicker to stop, that is what makes 2k feel crisp
+  const k = Math.min(1, dt*(push > 0.05 ? 16 : 20));
+  p.vel.x += (ax - p.vel.x)*k;
+  p.vel.z += (az - p.vel.z)*k;
   p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt;
   clampCourt(p.pos);
   // cannot walk through the other guy
@@ -1045,9 +1077,9 @@ function camTick(dt){
   const side = awayTmp.z >= 0 ? 1 : -1;
 
   const shooting = B.live;
-  const back = shooting ? 6.2 : 6.0;
-  const up   = shooting ? 3.05 : 2.95;
-  const lat  = shooting ? 1.25 : 1.05;
+  const back = shooting ? 5.6 : 5.3;
+  const up   = shooting ? 2.85 : 2.75;
+  const lat  = shooting ? 1.15 : 0.95;
 
   camWant.set(
     focus.x + awayTmp.x*back + side*lat,
@@ -1155,13 +1187,17 @@ function frame(now){
     if(keys['d']||keys['arrowright']) mx = 1;
     const mag = Math.hypot(mx,mz);
     if(mag>1){ mx/=mag; mz/=mag; }
-    // camera-relative movement: screen up is whatever way the camera faces, like 2k
-    const cf = new THREE.Vector3();
-    cam.getWorldDirection(cf); cf.y = 0;
-    if(cf.lengthSq() < 1e-6) cf.set(0,0,-1); cf.normalize();
-    const cr = new THREE.Vector3(-cf.z, 0, cf.x); // camera right on the ground
-    const wx = cr.x*mx - cf.x*mz;
-    const wz = cr.z*mx - cf.z*mz;
+    // movement frame is fixed to the court, never to the camera.
+    // camera-relative was the bug: the camera turns to follow you, so "up" moved
+    // every time you moved, and the stick felt like it was fighting you.
+    // now up is always at the rim and right is always the same touchline.
+    const toHoopX = HOOPS.x - Y.pos.x, toHoopZ = HOOPS.z - Y.pos.z;
+    const dl = Math.hypot(toHoopX,toHoopZ) || 1;
+    const fx = toHoopX/dl, fz = toHoopZ/dl;
+    const rx = -fz, rz = fx;
+    const fwdIn = -mz;                 // stick up = toward the rim
+    const wx = fx*fwdIn + rx*mx;
+    const wz = fz*fwdIn + rz*mx;
     movePlayer('you', dt, wx, wz, 1.0);
     const moving = Math.hypot(Y.vel.x,Y.vel.z) > 0.5;
     animatePlayer('you', dt, moving);
@@ -1237,7 +1273,7 @@ camTarget.set(0, 2.75, 9);
 cam.position.copy(camTarget);
 cam.lookAt(0,1.2,-3);
 G.scored = false;
-window.HOOPS_GAME = {G,B,P,newGame, shotWindow, shootFrom, score, startJump, ballPhys};
+window.HOOPS_GAME = {G,B,P,newGame, shotWindow, shootFrom, score, startJump, ballPhys, input, stickStart, stickMove, stickEnd, stickHome};
 </script>
 </body>
 </html>
