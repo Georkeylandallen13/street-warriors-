@@ -24,30 +24,49 @@
   #top{position:fixed;top:0;left:0;right:0;z-index:12;pointer-events:none;
     display:flex;justify-content:center;align-items:stretch;gap:6px;
     padding:calc(env(safe-area-inset-top) + 8px) 14px 0}
-  .pane{background:rgba(9,13,19,.9);border:1px solid rgba(255,255,255,.10);
-    border-radius:7px;padding:5px 13px;display:flex;flex-direction:column;justify-content:center;min-width:112px}
+  .pane{background:linear-gradient(180deg,rgba(18,24,34,.96),rgba(8,11,16,.96));
+    border:1px solid rgba(255,255,255,.10);border-radius:3px;padding:5px 14px;
+    display:flex;flex-direction:column;justify-content:center;min-width:118px;
+    box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  #pYou{border-left:3px solid #e06e1e}
+  #pThem{border-right:3px solid #4f8dd6}
   .pane .nm{font-size:9px;letter-spacing:.19em;opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pane .sc{font-size:23px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:1px}
   #pYou .sc{color:#ffb36b}
   #pThem .sc{color:#7fb3ff}
   #pThem{text-align:right}
-  #clockbox{background:rgba(9,13,19,.9);border:1px solid rgba(255,255,255,.10);border-radius:7px;
-    padding:5px 12px;min-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #clockbox{background:linear-gradient(180deg,rgba(14,19,27,.97),rgba(6,9,13,.97));
+    border:1px solid rgba(255,255,255,.12);border-radius:3px;
+    padding:5px 14px;min-width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.45)}
   #clock{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
   #shot{font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;color:#ff6a5a;margin-top:3px;letter-spacing:.08em}
   #msg{position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:14;
     pointer-events:none;padding:7px 20px;border-radius:9px;background:rgba(6,10,15,.72);
     font-size:23px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .16s;white-space:nowrap}
   #msg.on{opacity:1}
-  #meterWrap{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);
-    transform:translateX(-50%);width:210px;height:9px;z-index:13;
-    background:rgba(8,12,18,.8);border:1px solid rgba(255,255,255,.13);border-radius:5px;
-    overflow:hidden;opacity:0;transition:opacity .1s}
+  /* shot meter: a ring around the shoot button, 2K style */
+  #meterWrap{position:fixed;right:calc(env(safe-area-inset-right) + 6px);
+    bottom:calc(env(safe-area-inset-bottom) + 12px);
+    width:120px;height:120px;z-index:15;pointer-events:none;opacity:0;transition:opacity .1s}
   #meterWrap.on{opacity:1}
-  #mfill{position:absolute;left:0;top:0;bottom:0;width:0;background:#f4f7ff;opacity:.9}
-  #mzone{position:absolute;top:0;bottom:0;background:#38d17a;box-shadow:0 0 8px #38d17a}
-  #stam{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 12px);
-    width:118px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);z-index:13;overflow:hidden}
+  #mzone,#mfill{position:absolute;inset:0;border-radius:50%;display:none}
+  #ring{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 180deg,rgba(255,255,255,.92) calc(var(--c,0)*1turn),rgba(255,255,255,.10) 0);
+    -webkit-mask:radial-gradient(circle,transparent 44px,#000 45px);
+    mask:radial-gradient(circle,transparent 44px,#000 45px)}
+  #ringZone{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 180deg,transparent calc(var(--z0,0)*1turn),rgba(56,209,122,.85) calc(var(--z0,0)*1turn),rgba(56,209,122,.85) calc(var(--z1,0)*1turn),transparent 0);
+    -webkit-mask:radial-gradient(circle,transparent 44px,#000 45px);
+    mask:radial-gradient(circle,transparent 44px,#000 45px)}
+  #callout{position:fixed;right:calc(env(safe-area-inset-right) + 8px);
+    bottom:calc(env(safe-area-inset-bottom) + 136px);width:116px;text-align:center;
+    z-index:16;pointer-events:none;
+    font-size:12px;font-weight:900;letter-spacing:.13em;opacity:0;transition:opacity .15s;
+    text-shadow:0 2px 10px rgba(0,0,0,.7)}
+  #callout.on{opacity:1}
+  #stam{position:fixed;left:calc(env(safe-area-inset-left) + 16px);bottom:calc(env(safe-area-inset-bottom) + 16px);
+    width:104px;height:4px;border-radius:2px;background:rgba(255,255,255,.10);z-index:13;overflow:hidden}
   #stamF{height:100%;width:100%;background:linear-gradient(90deg,#38d17a,#e8c24a)}
   #zone{position:fixed;left:0;bottom:0;width:52%;height:74%;z-index:15;touch-action:none}
   #stick{position:absolute;width:150px;height:150px;border-radius:50%;
@@ -61,11 +80,14 @@
     background:rgba(16,22,31,.72);color:#eef3fa;user-select:none;backdrop-filter:blur(4px)}
   .btn.down{transform:scale(.94);background:rgba(255,255,255,.16)}
   #btnShoot{right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 26px);
-    width:92px;height:92px;background:rgba(226,110,30,.85);border-color:rgba(255,190,120,.6);font-size:14px}
-  #btnSteal{right:calc(env(safe-area-inset-right) + 124px);bottom:calc(env(safe-area-inset-bottom) + 78px);
-    width:62px;height:62px;font-size:11px}
-  #btnCross{right:calc(env(safe-area-inset-right) + 30px);bottom:calc(env(safe-area-inset-bottom) + 132px);
-    width:62px;height:62px;font-size:11px}
+    width:88px;height:88px;font-size:14px;
+    background:radial-gradient(circle at 50% 35%,#ff8a3c,#d2570f 78%);
+    border:2px solid rgba(255,205,150,.55);
+    box-shadow:0 8px 22px rgba(210,87,15,.42),inset 0 1px 0 rgba(255,255,255,.35)}
+  #btnSteal{right:calc(env(safe-area-inset-right) + 124px);bottom:calc(env(safe-area-inset-bottom) + 92px);
+    width:58px;height:58px;font-size:10px}
+  #btnCross{right:calc(env(safe-area-inset-right) + 124px);bottom:calc(env(safe-area-inset-bottom) + 26px);
+    width:58px;height:58px;font-size:10px}
   .screen{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;
     align-items:center;justify-content:center;gap:11px;text-align:center;padding:20px;
     background:radial-gradient(120% 100% at 50% 0%,rgba(20,28,40,.92),rgba(5,7,10,.97))}
@@ -98,7 +120,8 @@
   <div class="pane" id="pThem"><div class="nm" id="nThem">OPP</div><div class="sc" id="sThem">0</div></div>
 </div>
 <div id="msg"></div>
-<div id="meterWrap"><div id="mzone"></div><div id="mfill"></div></div>
+<div id="meterWrap"><div id="ringZone"></div><div id="ring"></div></div>
+<div id="callout"></div>
 <div id="stam"><div id="stamF"></div></div>
 <div id="ping"></div>
 <div id="zone"></div>
@@ -794,7 +817,7 @@ const keys = {};
 
 // ---------- HUD refs
 const el = function(id){ return document.getElementById(id); };
-const msgEl = el('msg'), meterWrap = el('meterWrap'), mfill = el('mfill'), mzone = el('mzone');
+const msgEl = el('msg'), meterWrap = el('meterWrap');
 let msgT = 0;
 function say(text, col, t){
   msgEl.textContent = text;
@@ -825,10 +848,27 @@ function greenWindow(p){
 }
 function drawMeter(p){
   const g = greenWindow(p);
-  const w = 210;
-  mzone.style.left = Math.max(0, (g.centre - g.width/2))*w + 'px';
-  mzone.style.width = Math.max(5, g.width*2*w) + 'px';
-  mfill.style.width = (p.charge*w) + 'px';
+  const ring = el('ring'), rz = el('ringZone');
+  const lo = Math.max(0, g.centre - g.width);
+  const hi = Math.min(1, g.centre + g.width);
+  ring.style.setProperty('--c', p.charge.toFixed(3));
+  rz.style.setProperty('--z0', lo.toFixed(3));
+  rz.style.setProperty('--z1', hi.toFixed(3));
+}
+
+function releaseCallout(q, made){
+  const c = el('callout');
+  let txt, col;
+  if(q > 0.94){ txt = 'GREEN'; col = '#38d17a'; }
+  else if(q > 0.80){ txt = 'SLIGHTLY EARLY'; col = '#e8c24a'; }
+  else if(q > 0.62){ txt = 'SLIGHTLY LATE'; col = '#e8c24a'; }
+  else if(q > 0.40){ txt = 'EARLY'; col = '#ff7a5a'; }
+  else { txt = 'LATE'; col = '#ff7a5a'; }
+  c.textContent = txt;
+  c.style.color = col;
+  c.classList.add('on');
+  clearTimeout(releaseCallout._t);
+  releaseCallout._t = setTimeout(function(){ c.classList.remove('on'); }, 1100);
 }
 function releaseQuality(p){
   const g = greenWindow(p);
@@ -1358,6 +1398,7 @@ function releaseCharge(){
   if(S.holder !== 'me' || !S.running) return;
   const q = releaseQuality(p);
   const dist = shotDistance(p);
+  releaseCallout(q);
   if(NET.practice || NET.host){
     takeShot('me', q, dist, p.pos.x, p.pos.z);
   } else {
@@ -1433,7 +1474,7 @@ function updateCamera(dt){
   const p = P.me;
   const focusX = (p.pos.x*0.68 + HOOPS.x*0.32);
   const focusZ = (p.pos.z*0.68 + HOOPS.z*0.32);
-  const back = 4.6, up = 3.0, lat = 1.05;
+  const back = 4.15, up = 2.62, lat = 0.95;
   const dx = p.pos.x - HOOPS.x, dz = p.pos.z - HOOPS.z;
   const dl = Math.hypot(dx,dz) || 1;
   const awayX = dx/dl, awayZ = dz/dl;
