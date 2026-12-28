@@ -126,12 +126,39 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05070b);
 scene.fog = new THREE.Fog(0x05070b, 34, 78);
+
+// arena light baked into an environment map. one texture, real reflections on
+// the floor, the ball and the rim instead of flat shaded plastic
+(function buildEnv(){
+  const W=512, H=256, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d');
+  const sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#1a2a4d'); sky.addColorStop(0.42,'#2b3a55');
+  sky.addColorStop(0.58,'#1b2130'); sky.addColorStop(1,'#0a0d14');
+  g.fillStyle=sky; g.fillRect(0,0,W,H);
+  for(let i=0;i<7;i++){
+    const x=(i/7)*W + 30;
+    const gr=g.createRadialGradient(x,60,4,x,60,90);
+    gr.addColorStop(0,'rgba(255,244,220,1)'); gr.addColorStop(0.35,'rgba(255,238,205,.55)'); gr.addColorStop(1,'rgba(255,238,205,0)');
+    g.fillStyle=gr; g.beginPath(); g.arc(x,60,90,0,Math.PI*2); g.fill();
+  }
+  const warm=g.createRadialGradient(W*0.5,H*0.72,10,W*0.5,H*0.72,W*0.42);
+  warm.addColorStop(0,'rgba(255,150,80,.28)'); warm.addColorStop(1,'rgba(255,150,80,0)');
+  g.fillStyle=warm; g.fillRect(0,0,W,H);
+  const tex=new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  scene.environment = pmrem.fromEquirectangular(tex).texture;
+  pmrem.dispose(); tex.dispose();
+})();
 
 const cam = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 200);
 
@@ -201,16 +228,91 @@ function courtTex(){
   g.beginPath(); g.arc(cx, cy, px*ARC_R, 0, Math.PI); g.stroke();
   // side straight lines of the arc
   g.beginPath(); g.moveTo(cx-px*ARC_R, px*0.4); g.lineTo(cx-px*ARC_R, cy); g.moveTo(cx+px*ARC_R, px*0.4); g.lineTo(cx+px*ARC_R, cy); g.stroke();
+  // ---- varnish and light, baked straight into the floor texture.
+  // real reflections need a render pass we cannot afford on a phone, so the
+  // sheen is painted in: light pools where the rig is, a warm smear off the rim,
+  // and a fall-off toward the edges so it stops looking like flat painted wood.
+  g.globalCompositeOperation = 'lighter';
+  const pools = [
+    [W*0.22, H*0.30, px*6.5, 'rgba(255,246,224,0.30)'],
+    [W*0.78, H*0.30, px*6.5, 'rgba(255,246,224,0.30)'],
+    [W*0.50, H*0.18, px*5.0, 'rgba(255,252,240,0.34)'],
+    [W*0.50, H*0.72, px*6.0, 'rgba(220,235,255,0.14)']
+  ];
+  for(const [cx2,cy2,rr2,colr] of pools){
+    const gr2=g.createRadialGradient(cx2,cy2,rr2*0.05,cx2,cy2,rr2);
+    gr2.addColorStop(0,colr); gr2.addColorStop(0.55,colr.replace(/0\.\d+\)/, '0.08)'));
+    gr2.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=gr2; g.fillRect(0,0,W,H);
+  }
+  // warm smear running out from under the rim
+  const smear=g.createLinearGradient(0,cy,0,cy+px*7.5);
+  smear.addColorStop(0,'rgba(255,150,80,0.30)');
+  smear.addColorStop(0.35,'rgba(255,150,80,0.12)');
+  smear.addColorStop(1,'rgba(255,150,80,0)');
+  g.fillStyle=smear;
+  g.beginPath(); g.ellipse(cx, cy+px*2.6, px*1.15, px*3.9, 0, 0, Math.PI*2); g.fill();
+  // hard specular glint on the varnish right under the backboard
+  const glint=g.createRadialGradient(cx, cy+px*0.7, 2, cx, cy+px*0.7, px*2.2);
+  glint.addColorStop(0,'rgba(255,250,235,0.55)'); glint.addColorStop(1,'rgba(255,250,235,0)');
+  g.fillStyle=glint; g.beginPath(); g.ellipse(cx, cy+px*0.7, px*2.2, px*1.1, 0, 0, Math.PI*2); g.fill();
+  // edge fall-off
+  g.globalCompositeOperation = 'source-over';
+  const vign=g.createRadialGradient(W/2,H*0.45,Math.min(W,H)*0.2,W/2,H*0.45,Math.max(W,H)*0.62);
+  vign.addColorStop(0,'rgba(0,0,0,0)'); vign.addColorStop(1,'rgba(0,0,0,0.34)');
+  g.fillStyle=vign; g.fillRect(0,0,W,H);
+
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-const floorMat = new THREE.MeshStandardMaterial({map: courtTex(), roughness:0.24, metalness:0.06, envMapIntensity:1.2});
+const floorMat = new THREE.MeshPhysicalMaterial({map: courtTex(), roughness:0.14, metalness:0.06,
+  clearcoat:1.0, clearcoatRoughness:0.08, envMapIntensity:1.35});
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_W, COURT_L), floorMat);
 floor.rotation.x = -Math.PI/2;
 floor.position.z = 0;
 floor.receiveShadow = true;
 scene.add(floor);
+
+// varnish: pools of light lying on the floor and a soft reflection streak under the rim.
+// cheap planes, no render pass, but it is what makes the floor look wet-polished
+(function gloss(){
+  function blob(size, alpha, col){
+    const S=256, c=document.createElement('canvas'); c.width=c.height=S;
+    const g=c.getContext('2d');
+    const gr=g.createRadialGradient(S/2,S/2,2,S/2,S/2,S/2);
+    gr.addColorStop(0,'rgba('+col+','+alpha+')');
+    gr.addColorStop(0.5,'rgba('+col+','+(alpha*0.45)+')');
+    gr.addColorStop(1,'rgba('+col+',0)');
+    g.fillStyle=gr; g.fillRect(0,0,S,S);
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+  }
+  const glowTex = blob(256, 0.5, '255,244,220');
+  const mat = new THREE.MeshBasicMaterial({map:glowTex, transparent:true, opacity:0.30,
+    blending:THREE.AdditiveBlending, depthWrite:false});
+  for(const [x,z,w,d,o] of [[-6,-2,10,14,0.20],[6,-2,10,14,0.20],[0,-5.4,12,7,0.26],[0,3,10,8,0.16]]){
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w,d), mat.clone());
+    pl.material.opacity = o;
+    pl.rotation.x = -Math.PI/2; pl.position.set(x, 0.008, z);
+    scene.add(pl);
+  }
+  // stretched reflection streak under the hoop, the way a lit rim smears on varnish
+  const streakMat = new THREE.MeshBasicMaterial({map:blob(256,0.55,'255,150,90'), transparent:true,
+    opacity:0.26, blending:THREE.AdditiveBlending, depthWrite:false});
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 5.2), streakMat);
+  streak.rotation.x = -Math.PI/2; streak.position.set(0, 0.009, HOOPS.z + 2.3);
+  scene.add(streak);
+
+  // contact shadow texture reused under both players
+  const shTex = blob(256, 0.85, '0,0,0');
+  const shMat = new THREE.MeshBasicMaterial({map:shTex, transparent:true, opacity:0.55, depthWrite:false});
+  window.__contact = [];
+  for(let i=0;i<2;i++){
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.05), shMat.clone());
+    q.rotation.x = -Math.PI/2; q.position.y = 0.006;
+    scene.add(q); window.__contact.push(q);
+  }
+})();
 
 // surrounding dark ground
 const outMat = new THREE.MeshStandardMaterial({color:0x0b0f15, roughness:0.92, metalness:0});
@@ -267,6 +369,18 @@ scene.add(out);
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:t}));
     mesh.position.set(0, 0.75, z); mesh.rotation.y = rot; scene.add(mesh);
   }
+  // crowd camera flashes: a handful of quads that pop and die, no per-frame allocation
+  const flashGeo = new THREE.PlaneGeometry(0.5,0.5);
+  const flashes = [];
+  for(let i=0;i<18;i++){
+    const m0 = new THREE.Mesh(flashGeo, new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, depthWrite:false}));
+    const a3 = Math.random()*Math.PI*2, rr3 = R + 1.4 + Math.random()*5.2;
+    m0.position.set(Math.cos(a3)*rr3, 1.3 + (rr3-R)*0.44 + Math.random()*0.5, Math.sin(a3)*rr3);
+    m0.lookAt(0, 1.6, 0);
+    scene.add(m0); flashes.push({m:m0, t:0});
+  }
+  window.__flashes = flashes;
+
   ribbon(16, 1.05, -COURT_L/2 - 6.4, 0);
   ribbon(16, 1.05, COURT_L/2 + 8.2, Math.PI);
 
@@ -327,83 +441,148 @@ const ballTex = (()=>{
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
 })();
 const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 18),
-  new THREE.MeshStandardMaterial({map:ballTex, roughness:0.68, metalness:0.03}));
+  new THREE.MeshStandardMaterial({map:ballTex, roughness:0.56, metalness:0.04, envMapIntensity:0.9}));
 ball.castShadow = true; scene.add(ball);
 
 // ---------- players
 // one rig, built once: torso, jersey with a number, shorts, arms, legs, shoes, head.
 // jump lives on an inner group so the whole body leaves the floor without moving the root
-function makePlayer(col, accent, number){
+function makePlayer(col, accent, number, opt){
+  opt = opt || {};
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  const skin = new THREE.MeshStandardMaterial({color:col, roughness:0.72, metalness:0.02});
-  const kit  = new THREE.MeshStandardMaterial({color:accent, roughness:0.55, metalness:0.05});
-  const trim = new THREE.MeshStandardMaterial({color:0xf2f6fb, roughness:0.5, metalness:0.05});
-  const dark = new THREE.MeshStandardMaterial({color:0x11161f, roughness:0.8, metalness:0.05});
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.215,0.42,6,12), kit);
-  torso.position.y = 1.19; torso.castShadow=true; body.add(torso);
-
-  // jersey shoulder trim
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.115,0.018,6,16), trim);
-  collar.rotation.x = Math.PI/2; collar.position.y = 1.46; body.add(collar);
-
-  // number on the back, drawn once into a canvas
-  if(number){
-    const c=document.createElement('canvas'); c.width=64; c.height=64;
-    const g2=c.getContext('2d');
-    g2.fillStyle='rgba(0,0,0,0)'; g2.fillRect(0,0,64,64);
-    g2.fillStyle='#f4f8ff'; g2.font='bold 46px ui-sans-serif,sans-serif';
-    g2.textAlign='center'; g2.textBaseline='middle'; g2.fillText(String(number),32,34);
-    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
-    const plate=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2), new THREE.MeshBasicMaterial({map:t, transparent:true}));
-    plate.position.set(0,1.24,-0.215); plate.rotation.y=Math.PI; body.add(plate);
+  // jersey cloth: base colour, woven noise, side panels, and a real wordmark band
+  function jerseyTex(baseHex, num){
+    const S=512, c=document.createElement('canvas'); c.width=S; c.height=S;
+    const g=c.getContext('2d');
+    const base='#'+new THREE.Color(baseHex).getHexString();
+    g.fillStyle=base; g.fillRect(0,0,S,S);
+    // knit texture
+    for(let i=0;i<5200;i++){
+      g.fillStyle='rgba(255,255,255,'+(Math.random()*0.045)+')';
+      g.fillRect(Math.random()*S, Math.random()*S, 2, 1);
+      g.fillStyle='rgba(0,0,0,'+(Math.random()*0.05)+')';
+      g.fillRect(Math.random()*S, Math.random()*S, 1, 2);
+    }
+    // side panels run down both sides of the cylinder wrap
+    g.fillStyle='rgba(0,0,0,.22)';
+    g.fillRect(0,0,S*0.09,S); g.fillRect(S*0.91,0,S*0.09,S);
+    g.fillStyle='rgba(255,255,255,.55)';
+    g.fillRect(S*0.09,0,4,S); g.fillRect(S*0.905,0,4,S);
+    // chest band with the team mark
+    g.fillStyle='rgba(255,255,255,.10)'; g.fillRect(0,S*0.30,S,S*0.06);
+    // number, twice, so it reads front and back
+    g.fillStyle='#f4f8ff'; g.font='bold 190px ui-sans-serif,sans-serif';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.letterSpacing='8px';
+    g.fillText(String(num), S*0.5, S*0.60);
+    g.fillText(String(num), S*0.0, S*0.60);
+    g.fillText(String(num), S*1.0, S*0.60);
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+    return t;
   }
 
-  const hip = new THREE.Mesh(new THREE.CapsuleGeometry(0.19,0.14,6,10), kit);
-  hip.position.y = 0.87; hip.castShadow=true; body.add(hip);
+  const skin = new THREE.MeshStandardMaterial({color:col, roughness:0.62, metalness:0.0, envMapIntensity:0.5});
+  const kit  = new THREE.MeshStandardMaterial({map:jerseyTex(accent, number||0), roughness:0.62, metalness:0.03, envMapIntensity:0.55});
+  const kitPlain = new THREE.MeshStandardMaterial({color:accent, roughness:0.62, metalness:0.03, envMapIntensity:0.55});
+  const trim = new THREE.MeshStandardMaterial({color:0xf2f6fb, roughness:0.45, metalness:0.04, envMapIntensity:0.6});
+  const dark = new THREE.MeshStandardMaterial({color:0x11161f, roughness:0.72, metalness:0.05, envMapIntensity:0.4});
+  const sole = new THREE.MeshStandardMaterial({color:0xe9edf2, roughness:0.5, metalness:0.02});
+  const shoeCol = new THREE.MeshStandardMaterial({color:opt.shoe||0x1a2230, roughness:0.5, metalness:0.06, envMapIntensity:0.8});
 
-  // shorts: two legs, wider than the thighs
-  const shortL = new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.135,0.32,10), kit);
-  shortL.position.set(-0.105,0.76,0); shortL.castShadow=true; body.add(shortL);
-  const shortR = shortL.clone(); shortR.position.x = 0.105; body.add(shortR);
+  // ---- torso: shoulders wider than the waist, not a pill
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.235,0.185,0.46,18,1,true), kit);
+  torso.position.y = 1.215; torso.castShadow=true; torso.receiveShadow=true; body.add(torso);
+  const delts = new THREE.Mesh(new THREE.SphereGeometry(0.235,16,12), kitPlain);
+  delts.scale.set(1,0.42,0.7); delts.position.y = 1.44; delts.castShadow=true; body.add(delts);
+  // collar
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.105,0.016,6,18), trim);
+  collar.rotation.x = Math.PI/2; collar.position.y = 1.455; body.add(collar);
+  // rib hem
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.186,0.014,6,18), trim);
+  hem.rotation.x = Math.PI/2; hem.position.y = 0.99; body.add(hem);
+  // neck
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.085,0.1,10), skin);
+  neck.position.y = 1.5; body.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135,16,12), skin);
-  head.position.y = 1.64; head.castShadow=true; body.add(head);
-  // hair cap so the head isnt a bare ball
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138,14,10,0,Math.PI*2,0,Math.PI*0.55), dark);
-  hair.position.y = 1.655; body.add(hair);
+  // ---- shorts: tapered with a stripe down the leg
+  const hip = new THREE.Mesh(new THREE.CylinderGeometry(0.20,0.215,0.2,16,1,true), kitPlain);
+  hip.position.y = 0.92; hip.castShadow=true; body.add(hip);
+  const shortL = new THREE.Mesh(new THREE.CylinderGeometry(0.128,0.152,0.30,14,1,true), kitPlain);
+  shortL.position.set(-0.095,0.75,0); shortL.castShadow=true; body.add(shortL);
+  const shortR = shortL.clone(); shortR.position.x = 0.095; body.add(shortR);
+  for(const sx of [-0.095,0.095]){
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.022,0.30,0.30), trim);
+    stripe.position.set(sx+0.13, 0.75, 0); body.add(stripe);
+  }
 
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.062,0.42,4,8), skin);
-  const armR = armL.clone();
-  armL.position.set(-0.275,1.2,0); armR.position.set(0.275,1.2,0);
-  armL.castShadow=armR.castShadow=true; body.add(armL, armR);
-  // sleeves
-  const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.07,0.13,8), trim);
-  sleeveL.position.set(-0.275,1.4,0); body.add(sleeveL);
-  const sleeveR = sleeveL.clone(); sleeveR.position.x = 0.275; body.add(sleeveR);
+  // ---- head: jaw shape, ears, hair, and a headband
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.132,20,16), skin);
+  head.scale.set(1,1.12,0.96); head.position.y = 1.645; head.castShadow=true; body.add(head);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.105,16,12), skin);
+  jaw.scale.set(1,0.8,0.95); jaw.position.y = 1.585; body.add(jaw);
+  for(const ex of [-1,1]){
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032,10,8), skin);
+    ear.scale.set(0.5,1,0.8); ear.position.set(ex*0.128, 1.645, 0); body.add(ear);
+  }
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138,16,12,0,Math.PI*2,0,Math.PI*0.52), dark);
+  hair.scale.set(1,1.06,0.99); hair.position.y = 1.66; body.add(hair);
+  if(opt.band){
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.136,0.136,0.038,18,1,true), trim);
+    band.position.y = 1.705; body.add(band);
+  }
 
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.62,4,8), skin);
-  const legR = legL.clone();
-  legL.position.set(-0.11,0.44,0); legR.position.set(0.11,0.44,0);
-  legL.castShadow=legR.castShadow=true; body.add(legL, legR);
+  // ---- arms: upper, forearm, hand as one group so the old rig code still drives it
+  function arm(side){
+    const g = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.058,0.2,4,10), skin);
+    upper.position.y = -0.13; upper.castShadow=true; g.add(upper);
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.056,10,8), skin);
+    elbow.position.y = -0.25; g.add(elbow);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.05,0.19,4,10), skin);
+    fore.position.y = -0.37; fore.castShadow=true; g.add(fore);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052,0.011,5,12), trim);
+    cuff.rotation.x = Math.PI/2; cuff.position.y = -0.29; g.add(cuff);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8), skin);
+    hand.scale.set(1,1.15,0.75); hand.position.y = -0.49; g.add(hand);
+    g.position.set(side*0.275, 1.4, 0);
+    g.rotation.z = -side*0.06;
+    body.add(g);
+    return g;
+  }
+  const armL = arm(-1), armR = arm(1);
 
-  // shoes
-  const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.09,0.28), trim);
-  shoeL.position.set(-0.11,0.055,0.035); shoeL.castShadow=true; body.add(shoeL);
-  const shoeR = shoeL.clone(); shoeR.position.x = 0.11; body.add(shoeR);
-  const soleL = new THREE.Mesh(new THREE.BoxGeometry(0.135,0.03,0.29), dark);
-  soleL.position.set(-0.11,0.015,0.035); body.add(soleL);
-  const soleR = soleL.clone(); soleR.position.x = 0.11; body.add(soleR);
+  // ---- legs: thigh, knee, shin, sock, shoe
+  function leg(side){
+    const g = new THREE.Group();
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.083,0.24,4,10), skin);
+    thigh.position.y = -0.16; thigh.castShadow=true; g.add(thigh);
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8), skin);
+    knee.position.y = -0.31; g.add(knee);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.064,0.26,4,10), skin);
+    shin.position.y = -0.46; shin.castShadow=true; g.add(shin);
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.066,0.062,0.13,12), trim);
+    sock.position.y = -0.585; g.add(sock);
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.058,0.16,6,12), shoeCol);
+    shoe.rotation.x = Math.PI/2; shoe.scale.set(1.15,1,1);
+    shoe.position.set(0,-0.665,0.055); shoe.castShadow=true; g.add(shoe);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.135,0.028,0.30), sole);
+    s2.position.set(0,-0.705,0.055); g.add(s2);
+    g.position.set(side*0.105, 0.9, 0);
+    body.add(g);
+    return g;
+  }
+  const legL = leg(-1), legR = leg(1);
 
-  root.userData = {armL, armR, legL, legR, torso, body, head, hair};
+  root.userData = {armL, armR, legL, legR, torso, body, head, hair, delts};
   scene.add(root);
   return root;
 }
-const you = makePlayer(0xd8a071, 0x1d3f6b, 7);
-const ai  = makePlayer(0xb98a63, 0xe8eef5, 23);
+
+const you = makePlayer(0xcf9569, 0x1d3f6b, 7, {shoe:0x111820, band:false});
+const ai  = makePlayer(0xa97650, 0xe8eef5, 23, {shoe:0x2a3140, band:true});
 
 // ---------- game state
 const G = {
@@ -959,7 +1138,7 @@ function animatePlayer(who, dt, moving){
   // defence: low stance, arms wide, feet shuffling instead of running
   const onDef = G.holder !== who;
   if(onDef && p.jump < 0.01){
-    u.body.position.y = -0.13 + Math.sin(ph*1.4)*0.012;
+    u.body.position.y = -0.055 + Math.sin(ph*1.4)*0.01;
     u.legL.rotation.x = -0.34 + Math.sin(ph*1.4)*(moving?0.2:0.03);
     u.legR.rotation.x =  0.34 - Math.sin(ph*1.4)*(moving?0.2:0.03);
     u.armL.rotation.z = 0.62; u.armR.rotation.z = -0.62;
@@ -1318,6 +1497,23 @@ function frame(now){
     }
     if(G.aiBlown > 0) G.aiBlown -= dt;
     if(G.beat > 0) G.beat -= dt;
+    if(window.__contact){
+      const pairs = [[Y, window.__contact[0]], [A, window.__contact[1]]];
+      for(const [pl, quad] of pairs){
+        if(!quad) continue;
+        const lift = Math.min(1, pl.jump*1.8);
+        quad.position.x = pl.pos.x; quad.position.z = pl.pos.z;
+        quad.scale.setScalar(1 + lift*0.35);
+        quad.material.opacity = 0.55 * (1 - lift*0.55);
+      }
+    }
+    if(window.__flashes){
+      const F = window.__flashes;
+      for(const f of F){
+        if(f.t > 0){ f.t -= dt; f.m.material.opacity = Math.max(0, f.t/0.34)*0.9; }
+        else if(Math.random() < dt*0.9){ f.t = 0.34; f.m.material.opacity = 0.9; }
+      }
+    }
     if(G.holder && !B.live) holdBall(G.holder);
   } else {
     animatePlayer('you', dt, false);
